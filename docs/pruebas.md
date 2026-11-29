@@ -1,97 +1,413 @@
 # Pruebas de la API
 
-La suite incluye **103 pruebas** de negocio, persistencia y autenticación.
-El 24 de noviembre pasaron las 103 con Docker habilitado y 26 comprobaciones
-de usuarios/login también en PostgreSQL aislado, sin esquemas residuales.
+## 1. Objetivo
 
-## Ejecutar
+Verificar el correcto funcionamiento de la API del Taller Mecánico mediante pruebas automatizadas de negocio, persistencia, autenticación y seguridad.
+
+La integración utiliza PostgreSQL aislado mediante Docker Compose, conservando la suite existente de SQLite.
+
+## 2. Ejecutar la suite general
 
 Desde la raíz del proyecto:
 
-```powershell
+```bash
 uv sync --frozen
 uv run --no-sync python -B -W error::ResourceWarning -m unittest discover -s tests -t . -v
 ```
 
-## Casos comprobados
+### Casos de la suite existente
 
-| Archivo en tests/ | Pruebas | Qué revisa |
+| Archivo | Pruebas | Descripción |
 |---|---:|---|
-| test_clientes.py | 6 | Altas, consultas, cambios y validación de clientes. |
-| test_integracion.py | 3 | Relaciones, paginación y persistencia al reiniciar la API. |
-| test_revision_final.py | 33 | Errores HTTP, validaciones, eliminaciones y reglas de negocio. |
-| test_dependencias_routers.py | 2 | Sustitución de los cuatro servicios y documentación OpenAPI. |
-| test_concurrencia_ordenes.py | 8 | Cambios simultáneos, actualizaciones sucesivas, orden finalizada, eliminación, escritura parcial y PATCH vacío o null. |
-| test_reconexion_bd.py | 2 | Conexión cerrada y primera consulta tras dos reinicios de PostgreSQL, sin reiniciar la API. |
-| test_paginacion_sql.py | 6 | Filtros, orden, desempates por ID, límites, páginas vacías, totales y consultas SQL. |
-| test_usuarios_sesiones.py | 14 | Migración, unicidad, DTO, roles, consumo simultáneo, revocación y rollback. |
-| test_autenticacion.py | 29 | Argon2id, JWT, permisos, bloqueo simultáneo, admin desde entorno y migración 0003. |
+| test_clientes.py | 6 | Creación, consulta y validación de clientes. |
+| test_integracion.py | 3 | Relaciones, paginación y persistencia. |
+| test_revision_final.py | 33 | Errores HTTP y reglas de negocio. |
+| test_dependencias_routers.py | 2 | Dependencias y documentación OpenAPI. |
+| test_concurrencia_ordenes.py | 8 | Actualizaciones simultáneas de órdenes. |
+| test_reconexion_bd.py | 2 | Reconexión a la base de datos. |
+| test_paginacion_sql.py | 6 | Filtros, ordenamiento y paginación. |
+| test_usuarios_sesiones.py | 14 | Usuarios, sesiones y revocación. |
+| test_autenticacion.py | 31 | Autenticación, JWT, permisos y refresh. |
+| **Total** | **105** | Suite existente. |
 
-La suite usa SQLite temporal o servicios sustituidos. No modifica las tablas
-del taller. También comprueba errores JSON y respuestas 204 sin cuerpo.
-Órdenes no tiene endpoint DELETE; se comprueban los métodos que sí implementa.
+### Evidencia de regresión SQLite
 
-Usuarios/sesiones también se verifica con "TEST_USUARIOS_POSTGRES_URL" apuntando
-a una BD de prueba: `uv run --no-sync python -m unittest tests.test_usuarios_sesiones -v`.
-Crea esquemas aislados, aplica Alembic y los elimina al terminar. La migración
-se prueba desde cero y desde "0001" con 25 registros por tabla del taller.
-Las doce pruebas "tests.test_autenticacion.TestPersistenciaAuth" usan la misma
-variable para comprobar login y migración en PostgreSQL con datos anteriores.
+Resultado registrado el 29 de noviembre de 2026, antes de incorporar la recuperación de contraseña:
 
-La reconexión usa "pool_pre_ping" para descartar conexiones cerradas al
-reutilizarlas. La prueba Docker usa contenedores y una red temporales, sin
-reiniciar la base del taller. Requiere las imágenes "postgres:17-alpine" y
-"proyectobackend-backend"; sin la variable indicada se omite ese caso:
+| Indicador | Resultado |
+|---|---:|
+| Pruebas descubiertas | 105 |
+| Aprobadas | 104 |
+| Fallidas | 0 |
+| Errores | 0 |
+| Omitidas | 1 |
+| Tiempo de ejecución | 70,491 segundos |
 
-```powershell
-$env:TEST_RECONEXION_DOCKER = "1"
-uv run --no-sync python -m unittest tests.test_reconexion_bd -v
-Remove-Item Env:TEST_RECONEXION_DOCKER
+La prueba omitida corresponde al escenario opcional que requiere Docker.
+
+Se conserva la suite existente. Queda por confirmar su ejecución después de los últimos cambios de recuperación de contraseña.
+
+## 3. Integración aislada con PostgreSQL — Punto 5.7
+
+Se implementó una suite independiente de integración contra PostgreSQL real, utilizando Docker Compose.
+
+La configuración garantiza:
+
+- Proyecto Docker exclusivo para cada ejecución.
+- Volumen independiente.
+- Red aislada.
+- Puerto dinámico para el backend.
+- Credenciales exclusivas de prueba.
+- Secreto JWT generado por ejecución.
+- Verificación de la identidad de la base de datos.
+- Migraciones Alembic antes de ejecutar las pruebas.
+- Carga de seeders.
+- Limpieza automática de los recursos creados.
+- Código de salida distinto de cero ante fallos.
+
+### Requisitos
+
+- Python 3.13 o superior.
+- UV.
+- Docker.
+- Docker Compose.
+- Acceso al motor local de Docker.
+
+### Validar la configuración sin crear recursos
+
+```bash
+uv run python tests/integration/ejecutar_postgresql.py --solo-validar
 ```
 
-## Actualizaciones simultáneas de órdenes
+### Ejecutar todas las pruebas
 
-Antes, dos PATCH podían sobrescribirse. Ahora el UPDATE escribe solo los campos
-enviados y comprueba que la orden no haya cambiado desde su lectura. Si cambió,
-responde 409 con "WORK_ORDER_CONCURRENT_UPDATE"; hay que consultar la orden
-antes de reenviar el cambio. Si fue eliminada, responde 404. No requiere migración.
-La protección cubre solicitudes simultáneas; no detecta formularios antiguos
-que se envían después de que terminó otra actualización.
-Un PATCH vacío o con solo valores null no ejecuta un UPDATE.
-
-Los ocho casos pasaron también en PostgreSQL 17.11, usando esquemas temporales
-separados. No quedaron esquemas de prueba y se conservaron los 25 registros
-por tabla del taller.
-
-Para repetirlos, definir "TEST_ORDENES_POSTGRES_URL" con una URL
-"postgresql+psycopg://usuario:clave@host:puerto/base" de pruebas y ejecutar:
-
-```powershell
-uv run --no-sync python -m unittest tests.test_concurrencia_ordenes -v
+```bash
+uv run python tests/integration/ejecutar_postgresql.py
 ```
 
-Cada caso crea y elimina su esquema "test_ordenes_<uuid>"; no usa las tablas
-de "public". La conexión necesita permiso para crear esos esquemas.
+En Linux, cuando Docker requiere permisos de administrador:
 
-## Comprobaciones anteriores
-
-El [PR #36](https://github.com/cnahuelcoy/backend-2026-grupo-06/pull/36) corrigió
-el error 500 al eliminar vehículos con órdenes: ahora responde 409 con
-"VEHICLE_HAS_WORK_ORDERS" y conserva los registros relacionados.
-También se corrigieron los bloqueos de archivos temporales en
-"tests/soporte_api.py". Sus pruebas siguen en la suite.
-
-El archivo [solicitudes.http](solicitudes.http) contiene 60 solicitudes para
-REST Client. Salinas informó que pasaron; no se repitió esa secuencia manual
-en esta revisión. Las instrucciones están en el
-[README](../README.md#pruebas-http-con-rest-client). Usar la API temporal,
-porque esas solicitudes crean, modifican y eliminan registros.
-
-Las seis pruebas de paginación pasaron también en PostgreSQL 17.11.
-Comprueban respuestas equivalentes, totales, orden estable y lectura solo de la página.
-Usan esquemas temporales que se eliminan al terminar. Para repetirlas, definir
-"TEST_PAGINACION_POSTGRES_URL" y ejecutar:
-
-```powershell
-uv run --no-sync python -m unittest tests.test_paginacion_sql -v
+```bash
+sudo -v
+uv run python tests/integration/ejecutar_postgresql.py --sudo
 ```
+
+Comprobar el código de salida:
+
+```bash
+echo $?
+```
+
+El código 0 indica una ejecución exitosa.
+
+## 4. Preparación de PostgreSQL
+
+El ejecutor realiza automáticamente las siguientes operaciones:
+
+1. Genera un proyecto Compose exclusivo.
+2. Inicia PostgreSQL.
+3. Espera hasta que la base de datos esté saludable.
+4. Verifica el destino y los recursos.
+5. Construye la imagen del backend.
+6. Ejecuta `alembic upgrade head`.
+7. Comprueba las migraciones mediante `alembic check`.
+8. Ejecuta los seeders.
+9. Inicia la API.
+10. Ejecuta las pruebas de negocio y seguridad.
+11. Elimina los contenedores, la red y el volumen de prueba.
+
+### Migraciones
+
+| Revisión | Descripción |
+|---|---|
+| 0001 | Esquema inicial. |
+| 0002 | Usuarios y persistencia de sesiones. |
+| 0003 | Control persistente de intentos de inicio de sesión. |
+| 0004 | Persistencia de tokens de recuperación de contraseña. |
+
+### Seeders
+
+Se verificó la creación inicial de dos registros por entidad:
+
+| Entidad | Registros |
+|---|---:|
+| Clientes | 2 |
+| Vehículos | 2 |
+| Órdenes de trabajo | 2 |
+| Reparaciones | 2 |
+
+También se comprobó la integridad de las relaciones entre las entidades.
+
+## 5. Pruebas de negocio
+
+Archivo: `tests/integration/casos_postgresql.py`
+
+| Caso automatizado | Comprobación | Resultado |
+|---|---|---|
+| Cadena HTTP y relaciones | Creación de cliente, vehículo, orden y reparación. | Aprobado |
+| Correo duplicado | Rechazo mediante HTTP 409. | Aprobado |
+| Patente duplicada | Rechazo mediante HTTP 409. | Aprobado |
+| Persistencia tras reinicio | Conservación de registros después de reiniciar el backend. | Aprobado |
+| Reparación con orden inexistente | Rechazo mediante HTTP 404. | Aprobado |
+| Unicidad en repositorios | Restricciones y recuperación después de errores. | Aprobado |
+| Lectura de relaciones | Verificación directa mediante repositorios. | Aprobado |
+| Seeder idempotente | Evita duplicar registros iniciales. | Aprobado |
+
+### Resultados
+
+- Pruebas ejecutadas: 8.
+- Pruebas aprobadas: 8.
+- Pruebas fallidas: 0.
+- Errores: 0.
+- Omitidas: 0.
+- Tiempo registrado: 22,059 segundos.
+
+## 6. Pruebas de seguridad
+
+Archivo: `tests/integration/casos_seguridad.py`
+
+| Caso automatizado | Comprobación | Resultado |
+|---|---|---|
+| Registro y autenticación | Registro HTTP 201, login HTTP 200 y persistencia del usuario. | Aprobado |
+| Unicidad de usuarios | Correo normalizado y rechazo HTTP 409. | Aprobado |
+| Credenciales inválidas | Rechazo HTTP 401 con respuesta genérica. | Aprobado |
+| Bearer y permisos | Autenticación obligatoria y restricciones de operador. | Aprobado |
+| Persistencia de refresh | Renovación de sesión después de reiniciar el backend. | Aprobado |
+| Rotación de refresh | Consumo único y revocación de la familia de sesiones. | Aprobado |
+| Logout | Revocación del refresh y cierre de sesión idempotente. | Aprobado |
+| Recuperación de contraseña | Consumo de un solo uso e invalidación de sesiones anteriores. | Aprobado |
+
+### Resultados
+
+- Pruebas ejecutadas: 8.
+- Pruebas aprobadas: 8.
+- Pruebas fallidas: 0.
+- Errores: 0.
+- Omitidas: 0.
+- Tiempo registrado: 59,849 segundos.
+
+## 7. Recuperación de contraseña
+
+Se incorporó un mecanismo de recuperación de contraseña utilizando tokens seguros y persistencia en PostgreSQL.
+
+### Características implementadas
+
+- Generación de tokens aleatorios.
+- Almacenamiento mediante hash SHA-256.
+- Expiración de 15 minutos.
+- Consumo de un solo uso.
+- Cambio de contraseña mediante Argon2id.
+- Revocación de sesiones anteriores.
+- Invalidación de access tokens anteriores.
+- Reinicio de intentos fallidos de autenticación.
+- Servicio de entrega de correo mediante SMTP.
+- Respuestas genéricas para evitar revelar directamente la existencia de cuentas.
+- Operaciones de consumo y cambio de contraseña dentro de una misma transacción.
+
+### Endpoints incorporados
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| POST | /auth/recuperacion | Solicitar recuperación de contraseña. |
+| POST | /auth/restablecer | Restablecer la contraseña mediante un token. |
+
+### Resultados HTTP comprobados
+
+| Operación | HTTP esperado | HTTP obtenido |
+|---|---:|---:|
+| Registro de usuario | 201 | 201 |
+| Inicio de sesión inicial | 200 | 200 |
+| Restablecimiento de contraseña | 204 | 204 |
+| Reutilización del token | 400 | 400 |
+| Login con contraseña antigua | 401 | 401 |
+| Access token anterior | 401 | 401 |
+| Refresh token anterior | 401 | 401 |
+| Login con contraseña nueva | 200 | 200 |
+| Consulta de identidad | 200 | 200 |
+
+La prueba prepara el token mediante el repositorio de recuperación y verifica su consumo mediante HTTP contra PostgreSQL real.
+
+El envío SMTP real y el endpoint de solicitud de recuperación no fueron comprobados en esta ejecución.
+
+También queda por verificar específicamente la expiración del token, el consumo concurrente y los límites de solicitudes antes de considerar la funcionalidad apta para producción.
+
+## 8. Códigos HTTP comprobados
+
+| Código | Significado |
+|---|---|
+| 200 | Operación exitosa. |
+| 201 | Recurso creado correctamente. |
+| 204 | Operación exitosa sin contenido. |
+| 400 | Token de recuperación inválido o utilizado. |
+| 401 | Credenciales o tokens inválidos. |
+| 403 | Permisos insuficientes. |
+| 404 | Recurso inexistente. |
+| 409 | Conflicto por duplicidad de registros. |
+
+## 9. Verificación del aislamiento
+
+Archivo: `tests/integration/comprobar_aislamiento.py`
+
+Ejecutar:
+
+```bash
+uv run python tests/integration/comprobar_aislamiento.py
+```
+
+Las comprobaciones revisan:
+
+- Configuración de Docker Compose.
+- Propiedad de los contenedores.
+- Identidad de la base de datos.
+- Volúmenes independientes.
+- Redes independientes.
+- Protección de recursos externos.
+- Limpieza ante errores.
+- Códigos de salida del ejecutor.
+
+Antes de incorporar la recuperación de contraseña se registraron 18 comprobaciones aprobadas.
+
+Se debe repetir esta verificación debido a los cambios en el alcance completo del ejecutor.
+
+## 10. Limpieza automática
+
+El ejecutor verifica los recursos antes de iniciar las pruebas y antes de eliminarlos.
+
+La limpieza afecta exclusivamente a los recursos creados por el proyecto de integración.
+
+Evidencia obtenida:
+
+```text
+Limpieza verificada: sin contenedores, red ni volumen de la prueba.
+```
+
+No se modificaron los contenedores correspondientes a otros proyectos.
+
+Las imágenes y la caché de construcción de Docker se conservan.
+
+## 11. Archivos creados y modificados
+
+| Archivo | Descripción |
+|---|---|
+| tests/integration/compose.postgresql.yaml | Configuración Docker Compose aislada. |
+| tests/integration/ejecutar_postgresql.py | Ejecutor automatizado de integración. |
+| tests/integration/comprobar_aislamiento.py | Verificaciones de aislamiento. |
+| tests/integration/casos_postgresql.py | Ocho pruebas de negocio. |
+| tests/integration/casos_seguridad.py | Ocho pruebas de seguridad. |
+| migrations/env.py | Registro del modelo de recuperación. |
+| migrations/versions/0004_recuperacion_password.py | Migración de recuperación. |
+| src/proyectobackend/models/recuperacion.py | Modelo ORM de recuperación. |
+| src/proyectobackend/repositories/recuperacion_repository.py | Persistencia y consumo de tokens. |
+| src/proyectobackend/schemas/autenticacion.py | Schemas de recuperación. |
+| src/proyectobackend/services/auth_service.py | Lógica de recuperación. |
+| src/proyectobackend/services/correo_service.py | Servicio de correo SMTP. |
+| src/proyectobackend/routers/auth.py | Endpoints de recuperación. |
+| docs/pruebas.md | Documentación y evidencia. |
+
+## 12. Regresión SQLite
+
+Para ejecutar la regresión sin activar los escenarios opcionales de PostgreSQL:
+
+```bash
+uv sync --frozen
+
+env -u TEST_ORDENES_POSTGRES_URL -u TEST_PAGINACION_POSTGRES_URL \
+  -u TEST_USUARIOS_POSTGRES_URL -u TEST_RECONEXION_DOCKER \
+  uv run --no-sync python -B -W error::ResourceWarning -m unittest discover -s tests -t . -v
+```
+
+Los nuevos casos PostgreSQL se ejecutan de forma independiente y no interfieren con el descubrimiento de la suite SQLite.
+
+## 13. Evidencia final de integración
+
+Fecha: 29 de noviembre de 2026.
+
+| Grupo | Ejecutadas | Aprobadas | Fallidas | Errores | Omitidas |
+|---|---:|---:|---:|---:|---:|
+| Negocio PostgreSQL | 8 | 8 | 0 | 0 | 0 |
+| Seguridad PostgreSQL | 8 | 8 | 0 | 0 | 0 |
+| **Total** | **16** | **16** | **0** | **0** | **0** |
+
+Porcentaje de aprobación: **100%**.
+
+### Evidencia de terminal
+
+```text
+Negocio: 8 ejecutadas, 8 aprobadas, 0 fallidas, 0 errores, 0 omitidas.
+
+Seguridad: 8 ejecutadas, 8 aprobadas, 0 fallidas, 0 errores, 0 omitidas.
+
+Integración PostgreSQL aprobada: negocio, autenticación,
+refresh y recuperación de un solo uso.
+
+Limpieza verificada: sin contenedores, red ni volumen de la prueba.
+```
+
+Se confirmó la aprobación de la ejecución completa. El código de salida mediante `echo $?` no quedó registrado explícitamente.
+
+## 14. Evidencia histórica
+
+### 23 de noviembre de 2026
+
+- 58 pruebas SQLite aprobadas.
+- 8 pruebas PostgreSQL de negocio aprobadas.
+- 7 comprobaciones de aislamiento aprobadas.
+- Sin fallos ni errores registrados.
+- Limpieza de recursos confirmada.
+
+### 29 de noviembre de 2026 — Antes de incorporar recuperación
+
+- 105 pruebas descubiertas en la suite existente.
+- 104 aprobadas.
+- 0 fallidas.
+- 0 errores.
+- 1 omitida.
+- 18 comprobaciones del ejecutor aprobadas.
+- Ruff check aprobado.
+- Ruff format check aprobado.
+
+Estos resultados corresponden a una versión anterior a la implementación de recuperación de contraseña.
+
+## 15. Referencias a comprobaciones anteriores
+
+El PR #36 corrigió el error HTTP 500 al eliminar vehículos con órdenes asociadas.
+
+Actualmente se devuelve HTTP 409 con el código `VEHICLE_HAS_WORK_ORDERS`.
+
+El archivo `docs/solicitudes.http` contiene 60 solicitudes para REST Client. Estas solicitudes fueron reportadas como aprobadas anteriormente y no se repitieron durante esta ampliación.
+
+Los tres escenarios E2E corresponden a otra tarjeta del proyecto.
+
+## 16. Control de versiones
+
+Repositorio:
+
+https://github.com/cnahuelcoy/backend-2026-grupo-06
+
+Rama:
+
+`test/postgresql-integracion`
+
+Responsable: Matías Salinas.
+
+Los cambios se organizan en cinco commits significativos:
+
+1. Persistencia y migración de recuperación.
+2. Servicio y endpoints de recuperación de contraseña.
+3. Infraestructura aislada de PostgreSQL.
+4. Pruebas automatizadas de negocio y seguridad.
+5. Documentación y evidencias de integración.
+
+La integración hacia `main` se realizará mediante Pull Request y revisión del equipo.
+
+## 17. Conclusión
+
+Se completaron y aprobaron los 16 casos automatizados de integración contra PostgreSQL real.
+
+Las pruebas verifican relaciones entre entidades, unicidad, persistencia, autenticación, autorización, rotación de refresh tokens y recuperación de contraseña de un solo uso.
+
+La ejecución se realizó mediante recursos Docker aislados, con migraciones verificadas, seeders y limpieza automática.
+
+El resultado obtenido fue de 16 pruebas aprobadas, sin fallos, errores ni omisiones.
+
+Se mantienen identificadas las verificaciones adicionales pendientes, incluyendo la regresión SQLite posterior a los últimos cambios y la entrega real de correo SMTP.
