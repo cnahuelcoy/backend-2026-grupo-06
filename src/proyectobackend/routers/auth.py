@@ -6,6 +6,7 @@ from proyectobackend.routers.auth_dependencies import (
     get_usuario_actual,
 )
 from proyectobackend.schemas.autenticacion import (
+    RefreshRequest,
     TokenResponse,
     UsuarioLogin,
     UsuarioRegistro,
@@ -55,7 +56,7 @@ def login(
     servicio: AuthService = Depends(get_auth_service),
 ):
     try:
-        token = servicio.login(datos)
+        token, refresh = servicio.iniciar_sesion(datos)
     except CredencialesInvalidas:
         raise HTTPException(
             status_code=401,
@@ -68,7 +69,46 @@ def login(
         ) from None
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    return TokenResponse(access_token=token)
+    return TokenResponse(access_token=token, refresh_token=refresh)
+
+
+@router.post(
+    "/refresh",
+    response_model=TokenResponse,
+    summary="Renovar sesión",
+    description="Canjea el refresh una sola vez. Reutilizarlo revoca su familia.",
+    responses={401: {"model": ErrorResponse}},
+)
+def renovar(
+    datos: RefreshRequest,
+    response: Response,
+    servicio: AuthService = Depends(get_auth_service),
+):
+    try:
+        access, refresh = servicio.renovar(datos.refresh_token.get_secret_value())
+    except CredencialesInvalidas:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "INVALID_REFRESH_TOKEN",
+                "message": "Acceso bloqueado",
+                "details": [],
+            },
+        ) from None
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return TokenResponse(access_token=access, refresh_token=refresh)
+
+
+@router.post(
+    "/logout",
+    status_code=204,
+    summary="Cerrar sesión",
+    description="Revoca la familia del refresh. El access emitido conserva su vencimiento.",
+)
+def cerrar(datos: RefreshRequest, servicio: AuthService = Depends(get_auth_service)):
+    servicio.cerrar_sesion(datos.refresh_token.get_secret_value())
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get(

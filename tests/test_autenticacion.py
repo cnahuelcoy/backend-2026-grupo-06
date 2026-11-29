@@ -138,6 +138,57 @@ class TestSeguridadAuth(unittest.TestCase):
 
 
 class TestAutenticacionHTTP(unittest.TestCase):
+    def test_refresh_rotativo_y_reutilizacion_revoca_familia(self):
+        self.registrar()
+        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        self.assertEqual(estado, 200)
+        anterior = {"refresh_token": tokens["refresh_token"]}
+        estado, nuevos = self.api.solicitar("POST", "/auth/refresh", anterior)
+        self.assertEqual(estado, 200)
+        self.assertNotEqual(nuevos["refresh_token"], anterior["refresh_token"])
+        self.assertEqual(
+            self.api.solicitar(
+                "GET",
+                "/auth/me",
+                headers={
+                    "Authorization": "Bearer " + nuevos["access_token"],
+                },
+            )[0],
+            200,
+        )
+        self.assertEqual(self.api.solicitar("POST", "/auth/refresh", anterior)[0], 401)
+        self.assertEqual(
+            self.api.solicitar(
+                "POST",
+                "/auth/refresh",
+                {
+                    "refresh_token": nuevos["refresh_token"],
+                },
+            )[0],
+            401,
+        )
+
+    def test_logout_idempotente_revoca_refresh_y_conserva_access(self):
+        self.registrar()
+        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        self.assertEqual(estado, 200)
+        datos = {"refresh_token": tokens["refresh_token"]}
+        for _ in range(2):
+            self.assertEqual(
+                self.api.solicitar("POST", "/auth/logout", datos), (204, None)
+            )
+        self.assertEqual(self.api.solicitar("POST", "/auth/refresh", datos)[0], 401)
+        self.assertEqual(
+            self.api.solicitar(
+                "GET",
+                "/auth/me",
+                headers={
+                    "Authorization": "Bearer " + tokens["access_token"],
+                },
+            )[0],
+            200,
+        )
+
     @classmethod
     def setUpClass(cls):
         cls.api = ApiDePrueba(autenticar=False)

@@ -37,3 +37,9 @@ class UsuarioResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str = Field(repr=False)
     token_type: str = "bearer"
+    refresh_token: str = Field(repr=False)
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: SecretStr = Field(min_length=1, max_length=256)

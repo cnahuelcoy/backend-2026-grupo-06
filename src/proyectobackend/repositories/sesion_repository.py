@@ -113,3 +113,70 @@ class SesionRepository:
                 .values(revocada_en=datetime.now(timezone.utc))
             )
             return resultado.rowcount
+
+    @staticmethod
+    def _bloquear_usuario(session, refresh_hash):
+        usuario_id = (
+            select(SesionModel.usuario_id)
+            .where(SesionModel.refresh_hash == refresh_hash)
+            .scalar_subquery()
+        )
+        return session.scalar(
+            update(UsuarioModel)
+            .where(UsuarioModel.id == usuario_id)
+            .values(version_tokens=UsuarioModel.version_tokens)
+            .returning(UsuarioModel)
+        )
+
+    @staticmethod
+    def _revocar(session, familia_id, ahora):
+        session.execute(
+            update(SesionModel)
+            .where(
+                SesionModel.familia_id == familia_id, SesionModel.revocada_en.is_(None)
+            )
+            .values(revocada_en=ahora)
+        )
+
+    def rotar(self, refresh_hash: str, hash_nuevo: str) -> tuple[int, int] | None:
+        with self.sesiones.begin() as session:
+            usuario = self._bloquear_usuario(session, refresh_hash)
+            if usuario is None:
+                return None
+            actual = session.scalar(
+                select(SesionModel).where(SesionModel.refresh_hash == refresh_hash)
+            )
+            ahora = datetime.now(timezone.utc)
+            if actual.consumida_en is not None:
+                self._revocar(session, actual.familia_id, ahora)
+                return None
+            if (
+                not usuario.activo
+                or usuario.version_tokens != actual.version_tokens
+                or not self._to_domain(actual).vigente(ahora)
+            ):
+                return None
+            actual.consumida_en = ahora
+            session.add(
+                SesionModel(
+                    id=str(uuid4()),
+                    usuario_id=usuario.id,
+                    familia_id=actual.familia_id,
+                    refresh_hash=hash_nuevo,
+                    version_tokens=usuario.version_tokens,
+                    creada_en=ahora,
+                    expira_en=actual.expira_en,
+                )
+            )
+            return usuario.id, usuario.version_tokens
+
+    def cerrar(self, refresh_hash: str) -> None:
+        with self.sesiones.begin() as session:
+            if self._bloquear_usuario(session, refresh_hash) is None:
+                return
+            familia_id = session.scalar(
+                select(SesionModel.familia_id).where(
+                    SesionModel.refresh_hash == refresh_hash
+                )
+            )
+            self._revocar(session, familia_id, datetime.now(timezone.utc))
