@@ -1,4 +1,5 @@
 from proyectobackend.domain.cliente import Cliente
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.repositories.cliente_repository import ClienteRepository
 from proyectobackend.schemas.cliente import ClienteCreate, ClienteUpdate
 
@@ -11,7 +12,10 @@ class ClienteService:
         cliente_existente = self._repository.buscar_por_email(datos.email)
 
         if cliente_existente is not None:
-            raise ValueError("Ya existe un cliente registrado con este correo")
+            raise ErrorAplicacion(
+                "CLIENT_EMAIL_ALREADY_EXISTS",
+                "Ya existe un cliente registrado con este correo",
+            )
 
         cliente = Cliente(
             id=0,
@@ -73,7 +77,10 @@ class ClienteService:
             cliente_con_email = self._repository.buscar_por_email(email_nuevo)
 
             if cliente_con_email is not None and cliente_con_email.id != cliente_id:
-                raise ValueError("Ya existe un cliente registrado con este correo")
+                raise ErrorAplicacion(
+                    "CLIENT_EMAIL_ALREADY_EXISTS",
+                    "Ya existe un cliente registrado con este correo",
+                )
 
         for campo, valor in cambios.items():
             setattr(cliente, campo, valor)

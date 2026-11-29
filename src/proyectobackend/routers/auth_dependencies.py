@@ -1,8 +1,9 @@
 from functools import lru_cache
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.usuario import RolUsuario, Usuario
 from proyectobackend.repositories.usuario_repository import UsuarioRepository
 from proyectobackend.security.config import ConfiguracionJWT
@@ -15,13 +16,9 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def error_acceso():
-    return HTTPException(
-        status_code=401,
-        detail={
-            "code": "INVALID_ACCESS_TOKEN",
-            "message": "Acceso bloqueado",
-            "details": [],
-        },
+    return ErrorAplicacion(
+        "INVALID_ACCESS_TOKEN",
+        "Acceso bloqueado",
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -69,11 +66,4 @@ def autorizar_negocio(
     request: Request, usuario: Usuario = Depends(get_usuario_actual)
 ) -> None:
     if request.method == "DELETE" and usuario.rol != RolUsuario.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "code": "FORBIDDEN",
-                "message": "Acceso bloqueado",
-                "details": [],
-            },
-        )
+        raise ErrorAplicacion("FORBIDDEN", "Acceso bloqueado")

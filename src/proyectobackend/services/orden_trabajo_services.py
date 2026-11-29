@@ -1,5 +1,6 @@
 from typing import Literal
 
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo, OrdenTrabajo
 from proyectobackend.repositories.orden_trabajo_repositorio import (
     OrdenTrabajoRepository,
@@ -25,8 +26,9 @@ class OrdenTrabajoService:
     def crear(self, datos: OrdenTrabajoCreate) -> OrdenTrabajo:
         vehiculo = self.vehiculo_repository.buscar_por_id(datos.vehiculo_id)
         if vehiculo is None:
-            raise LookupError(
-                f"VEHICLE_NOT_FOUND:No se encontró el vehículo con ID {datos.vehiculo_id}"
+            raise ErrorAplicacion(
+                "VEHICLE_NOT_FOUND",
+                f"No se encontró el vehículo con ID {datos.vehiculo_id}",
             )
 
         orden = OrdenTrabajo(
@@ -69,8 +71,9 @@ class OrdenTrabajoService:
         orden = self.repository.buscar_por_id(orden_id)
 
         if orden is None:
-            raise LookupError(
-                f"WORK_ORDER_NOT_FOUND:No se encontró la orden de trabajo con ID {orden_id}"
+            raise ErrorAplicacion(
+                "WORK_ORDER_NOT_FOUND",
+                f"No se encontró la orden de trabajo con ID {orden_id}",
             )
 
         return orden
@@ -78,8 +81,9 @@ class OrdenTrabajoService:
     def actualizar(self, orden_id: int, datos: OrdenTrabajoUpdate) -> OrdenTrabajo:
         orden = self.repository.buscar_por_id(orden_id)
         if orden is None:
-            raise LookupError(
-                f"WORK_ORDER_NOT_FOUND:No se encontró la orden de trabajo con ID {orden_id}"
+            raise ErrorAplicacion(
+                "WORK_ORDER_NOT_FOUND",
+                f"No se encontró la orden de trabajo con ID {orden_id}",
             )
 
         cambios = datos.model_dump(exclude_unset=True, exclude_none=True)
@@ -87,8 +91,9 @@ class OrdenTrabajoService:
         if "vehiculo_id" in cambios:
             vehiculo = self.vehiculo_repository.buscar_por_id(cambios["vehiculo_id"])
             if vehiculo is None:
-                raise LookupError(
-                    f"VEHICLE_NOT_FOUND:No se encontró el vehículo con ID {cambios['vehiculo_id']}"
+                raise ErrorAplicacion(
+                    "VEHICLE_NOT_FOUND",
+                    f"No se encontró el vehículo con ID {cambios['vehiculo_id']}",
                 )
 
         estado_nuevo = cambios.get("estado")
@@ -101,8 +106,9 @@ class OrdenTrabajoService:
             orden_original=orden,
         )
         if orden_actualizada is None:
-            raise LookupError(
-                f"WORK_ORDER_NOT_FOUND:No se encontró la orden de trabajo con ID {orden_id}"
+            raise ErrorAplicacion(
+                "WORK_ORDER_NOT_FOUND",
+                f"No se encontró la orden de trabajo con ID {orden_id}",
             )
         return orden_actualizada
 
@@ -115,6 +121,7 @@ class OrdenTrabajoService:
             estado_actual == EstadoOrdenTrabajo.FINALIZADA
             and estado_nuevo != EstadoOrdenTrabajo.FINALIZADA
         ):
-            raise ValueError(
-                "INVALID_WORK_ORDER_STATE:Una orden finalizada no puede volver a un estado anterior"
+            raise ErrorAplicacion(
+                "INVALID_WORK_ORDER_STATE",
+                "Una orden finalizada no puede volver a un estado anterior",
             )

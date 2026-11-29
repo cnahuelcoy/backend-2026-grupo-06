@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, Response, status
 
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.usuario import EmailUsuarioDuplicado, Usuario
 from proyectobackend.routers.auth_dependencies import (
     get_auth_service,
@@ -33,13 +34,8 @@ def registro(datos: UsuarioRegistro, servicio: AuthService = Depends(get_auth_se
     try:
         return servicio.registrar(datos)
     except EmailUsuarioDuplicado:
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "code": "USER_EMAIL_ALREADY_EXISTS",
-                "message": "El identificador ya está registrado",
-                "details": [],
-            },
+        raise ErrorAplicacion(
+            "USER_EMAIL_ALREADY_EXISTS", "El identificador ya está registrado"
         ) from None
 
 
@@ -58,13 +54,9 @@ def login(
     try:
         token, refresh = servicio.iniciar_sesion(datos)
     except CredencialesInvalidas:
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "code": "INVALID_CREDENTIALS",
-                "message": "Credenciales incorrectas o cuenta no disponible",
-                "details": [],
-            },
+        raise ErrorAplicacion(
+            "INVALID_CREDENTIALS",
+            "Credenciales incorrectas o cuenta no disponible",
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
     response.headers["Cache-Control"] = "no-store"
@@ -87,14 +79,7 @@ def renovar(
     try:
         access, refresh = servicio.renovar(datos.refresh_token.get_secret_value())
     except CredencialesInvalidas:
-        raise HTTPException(
-            status_code=401,
-            detail={
-                "code": "INVALID_REFRESH_TOKEN",
-                "message": "Acceso bloqueado",
-                "details": [],
-            },
-        ) from None
+        raise ErrorAplicacion("INVALID_REFRESH_TOKEN", "Acceso bloqueado") from None
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     return TokenResponse(access_token=access, refresh_token=refresh)
