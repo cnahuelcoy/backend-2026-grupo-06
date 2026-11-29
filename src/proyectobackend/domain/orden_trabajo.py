@@ -2,14 +2,17 @@ from dataclasses import dataclass
 from datetime import date
 from enum import Enum
 
+from proyectobackend.domain.errores import ErrorAplicacion
 
-class ConflictoOrdenTrabajo(ValueError):
+
+class ConflictoOrdenTrabajo(ErrorAplicacion):
     """La orden cambió después de la lectura usada para validar el PATCH."""
 
     def __init__(self):
         super().__init__(
-            "WORK_ORDER_CONCURRENT_UPDATE:La orden fue modificada por otra "
-            "solicitud. Vuelve a consultarla antes de intentar actualizarla."
+            "WORK_ORDER_CONCURRENT_UPDATE",
+            "La orden fue modificada por otra solicitud. "
+            "Vuelve a consultarla antes de intentar actualizarla.",
         )
 
 
