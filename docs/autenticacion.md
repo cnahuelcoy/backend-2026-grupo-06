@@ -57,6 +57,46 @@ de navegador con cookies, CORS y CSRF sigue en su propia tarjeta.
 
 Referencia: [ejemplo del profesor](https://github.com/DrSolonius/JWT_auth_backend/tree/feat/aprobacion-cuentas-admin).
 
+## Usuarios de evaluación
+
+Las cuentas de acceso son independientes de los clientes ficticios del taller.
+Ni la carga básica ni `--ampliada` crean usuarios, contraseñas o sesiones.
+La cantidad de 25 corresponde a las entidades del taller.
+
+Antes de crear cuentas, acordar el entorno de evaluación, su URL y los roles
+necesarios. Para comprobar los permisos existentes pueden utilizarse una
+cuenta de operador y una de administrador, dedicadas a la evaluación.
+
+1. Preparar una contraseña distinta y aleatoria de entre 12 y 128 caracteres
+   para cada cuenta, guardada en un gestor de contraseñas. No reutilizar las
+   contraseñas públicas de los ejemplos de Swagger.
+2. Para el operador, abrir `/docs` en el entorno acordado y ejecutar
+   `POST /auth/registro` con su correo y contraseña. Se espera `201`,
+   `rol: operador` y `activo: true`. No enviar un campo `rol`. Si responde
+   `409`, comprobar la cuenta existente antes de intentar otra creación.
+3. Para el administrador, configurar `ADMIN_EMAIL` y `ADMIN_PASSWORD` en el
+   `.env` local privado o en los secretos del despliegue y seguir el arranque
+   descrito en «Configuración y administrador». Revisar primero qué cuenta
+   administra esa configuración: el arranque puede cambiar su contraseña,
+   activarla y asignarle el rol admin. No sustituir una cuenta del equipo sin
+   haber acordado ese cambio. La cuenta resultante debe tener `rol: admin`.
+4. Iniciar sesión con cada cuenta mediante `POST /auth/login` y comprobar
+   `GET /auth/me` con su Bearer: identidad correcta, rol esperado y cuenta
+   activa. Consultar `/clientes` para comprobar el acceso al taller. Para
+   probar permisos de eliminación, usar exclusivamente registros temporales:
+   el operador recibe `403` y el administrador puede eliminarlos.
+5. Compartir la URL del entorno, el correo, el rol y la contraseña mediante el
+   canal privado acordado con el evaluador. No incluir contraseñas, tokens,
+   hashes ni archivos `.env` en documentación, capturas, commits o PR.
+
+La base guarda el hash Argon2id de cada contraseña. Usar HTTPS en el entorno
+remoto; las credenciales de las pruebas locales no deben reutilizarse allí.
+Registrar como evidencia solo el entorno, los roles comprobados, la fecha y
+los códigos de respuesta, sin secretos.
+
+Este procedimiento no acredita que las cuentas ya estén creadas: esa
+preparación debe verificarse en el entorno de evaluación acordado.
+
 ## Recuperar una cuenta
 
 Configure `RESET_JWT_SECRET` con al menos 32 bytes aleatorios y una clave

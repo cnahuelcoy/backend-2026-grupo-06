@@ -313,6 +313,23 @@ El seeder está preparado para ejecutarse nuevamente sin duplicar sus datos inic
 
 Estas pruebas y los datos utilizados se explican en [docs/seeders.md](docs/seeders.md).
 
+### Carga ampliada de datos
+
+Para cargar 25 registros ficticios por entidad:
+
+```powershell
+docker compose exec backend uv run --no-sync python scripts/seed_db.py --ampliada
+```
+
+La carga conserva las dos semillas básicas y agrega los registros restantes hasta completar 25 semillas por entidad, sin generar duplicados.
+
+Para verificar los registros y sus relaciones:
+
+```powershell
+docker compose exec backend uv run --no-sync python scripts/seed_db.py --ampliada --verificar
+```
+
+
 ## Pruebas automatizadas
 
 El proyecto cuenta con **103 pruebas automatizadas** utilizando `unittest`.
