@@ -15,6 +15,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      mailpit:
+        image: axllent/mailpit:v1.27
+        ports:
+          - 1025/tcp
+          - 8025/tcp
       postgres:
         image: postgres:17-alpine
         env:
@@ -44,7 +49,16 @@ jobs:
       - run: uv run --no-sync ruff check src tests scripts migrations
       - run: uv run --no-sync ruff format --check src tests scripts migrations
       - run: docker build -t proyectobackend-backend .
-      - run: uv run --no-sync coverage run -m unittest discover -s tests -t .
+      - name: Run backend tests including Mailpit password recovery
+        env:
+          RESET_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_HTTP_PORT: ${{ job.services.mailpit.ports[8025] }}
+        run: |
+          set -euo pipefail
+          : "${MAILPIT_HTTP_PORT:?Missing Mailpit HTTP port}" "${RESET_SMTP_PORT:?Missing SMTP port}"
+          uv run --no-sync coverage run -m unittest discover -v -s tests -t . 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          grep -E '^test_cambio_unico_revoca_sesiones_y_exige_login .* \.\.\. ok$' "$RUNNER_TEMP/backend-tests.log"
+          echo 'Mailpit recovery E2E: passed (real SMTP delivery and HTTP reset).' >> "$GITHUB_STEP_SUMMARY"
       - run: uv run --no-sync coverage combine
       - run: uv run --no-sync coverage xml
       - uses: actions/upload-artifact@v4
