@@ -22,6 +22,8 @@ Los archivos siguientes están dentro de "src/proyectobackend/".
 
 "usuarios" y "clientes" son independientes. Cada usuario puede tener varias sesiones. La migración "0004" agrega el identificador y la fecha de solicitud de recuperación a "usuarios".
 
-Las rutas del taller requieren Bearer. Operador y admin pueden consultar, crear y actualizar. DELETE requiere admin. Logout revoca el refresh y el access conserva su caducidad. Las cookies, CORS y CSRF siguen pendientes.
+Las rutas del taller requieren Bearer. Operador y admin pueden consultar, crear y actualizar. DELETE requiere admin. Logout revoca el refresh y el access conserva su caducidad. El modo navegador usa refresh en cookie HttpOnly y CSRF en cookie legible y
+encabezado. CORS permite orígenes explícitos. Los detalles HTTP están en
+"routers/auth.py" y "security/http_config.py".
 
 Los [diagramas del README](../README.md#diagramas-del-sistema) muestran estas relaciones y responsabilidades.

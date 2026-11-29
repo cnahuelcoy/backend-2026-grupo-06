@@ -138,14 +138,41 @@ class TestSeguridadAuth(unittest.TestCase):
 
 
 class TestAutenticacionHTTP(unittest.TestCase):
+    def cabeceras_csrf(self, refresh=None, csrf=None):
+        cookies = self.api.cookies
+        refresh = refresh or cookies.get("refresh_token", "")
+        csrf = csrf or cookies.get("csrf_token", "")
+        return {
+            "Origin": "http://localhost:3000",
+            "X-CSRF-Token": csrf,
+            "X-Session-Transport": "cookie",
+            "Cookie": f"refresh_token={refresh}; csrf_token={csrf}",
+        }
+
     def test_refresh_rotativo_y_reutilizacion_revoca_familia(self):
         self.registrar()
-        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        estado, tokens = self.api.solicitar(
+            "POST",
+            "/auth/login",
+            self.datos,
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-Session-Transport": "cookie",
+            },
+        )
         self.assertEqual(estado, 200)
-        anterior = {"refresh_token": tokens["refresh_token"]}
-        estado, nuevos = self.api.solicitar("POST", "/auth/refresh", anterior)
+        self.assertEqual(set(tokens), {"access_token", "token_type"})
+        refresh_anterior = self.api.cookies["refresh_token"]
+        csrf = self.api.cookies["csrf_token"]
+        estado, nuevos = self.api.solicitar(
+            "POST", "/auth/refresh", headers=self.cabeceras_csrf()
+        )
         self.assertEqual(estado, 200)
-        self.assertNotEqual(nuevos["refresh_token"], anterior["refresh_token"])
+        self.assertEqual(set(nuevos), {"access_token", "token_type"})
+        refresh_nuevo = self.api.cookies["refresh_token"]
+        csrf_nuevo = self.api.cookies["csrf_token"]
+        self.assertNotEqual(refresh_nuevo, refresh_anterior)
+        self.assertNotEqual(csrf_nuevo, csrf)
         self.assertEqual(
             self.api.solicitar(
                 "GET",
@@ -156,28 +183,55 @@ class TestAutenticacionHTTP(unittest.TestCase):
             )[0],
             200,
         )
-        self.assertEqual(self.api.solicitar("POST", "/auth/refresh", anterior)[0], 401)
         self.assertEqual(
             self.api.solicitar(
                 "POST",
                 "/auth/refresh",
-                {
-                    "refresh_token": nuevos["refresh_token"],
-                },
+                headers=self.cabeceras_csrf(refresh_anterior, csrf_nuevo),
+            )[0],
+            401,
+        )
+        self.assertEqual(
+            self.api.solicitar(
+                "POST",
+                "/auth/refresh",
+                headers=self.cabeceras_csrf(refresh_nuevo, csrf_nuevo),
             )[0],
             401,
         )
 
     def test_logout_idempotente_revoca_refresh_y_conserva_access(self):
         self.registrar()
-        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        estado, tokens = self.api.solicitar(
+            "POST",
+            "/auth/login",
+            self.datos,
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-Session-Transport": "cookie",
+            },
+        )
         self.assertEqual(estado, 200)
-        datos = {"refresh_token": tokens["refresh_token"]}
+        self.assertEqual(set(tokens), {"access_token", "token_type"})
+        refresh = self.api.cookies["refresh_token"]
+        csrf = self.api.cookies["csrf_token"]
         for _ in range(2):
             self.assertEqual(
-                self.api.solicitar("POST", "/auth/logout", datos), (204, None)
+                self.api.solicitar(
+                    "POST",
+                    "/auth/logout",
+                    headers=self.cabeceras_csrf(refresh, csrf),
+                ),
+                (204, None),
             )
-        self.assertEqual(self.api.solicitar("POST", "/auth/refresh", datos)[0], 401)
+        self.assertEqual(
+            self.api.solicitar(
+                "POST",
+                "/auth/refresh",
+                headers=self.cabeceras_csrf(refresh, csrf),
+            )[0],
+            401,
+        )
         self.assertEqual(
             self.api.solicitar(
                 "GET",

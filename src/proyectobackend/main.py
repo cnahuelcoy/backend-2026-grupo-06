@@ -4,11 +4,13 @@ import os
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
 from proyectobackend.domain.errores import ErrorAplicacion
+from proyectobackend.security.http_config import ConfiguracionHTTP
 from proyectobackend.routers.recuperacion import router as recuperacion_router
 from proyectobackend.routers.auth import router as auth_router
 from proyectobackend.routers.auth_dependencies import (
@@ -88,8 +90,24 @@ app = FastAPI(
         "Para recorrer el taller, crea un cliente, usa su id como cliente_id del vehículo, "
         "su id como vehiculo_id de la orden y el id de la orden como orden_trabajo_id "
         "de la reparación. Los listados permiten recuperar esos identificadores. "
-        "Para renovar o cerrar la sesión, envía el refresh_token en el cuerpo JSON."
+        "El transporte JSON de sesiones usa refresh_token en el cuerpo. Para el transporte "
+        "de navegador, envía X-Session-Transport: cookie desde un origen permitido; "
+        "la renovación y el cierre requieren X-CSRF-Token."
     ),
+)
+http_config = ConfiguracionHTTP.desde_entorno()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(http_config.origenes_permitidos),
+    allow_credentials=True,
+    expose_headers=["X-CSRF-Token"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-CSRF-Token",
+        "X-Session-Transport",
+    ],
 )
 
 

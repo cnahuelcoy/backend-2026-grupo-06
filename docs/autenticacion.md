@@ -51,18 +51,38 @@ y pegar el "access_token" en "Authorize" (HTTPBearer).
 para obtener un nuevo par de tokens o en POST "/auth/logout" para cerrar la
 sesión. El refresh dura hasta siete días desde el login. La base guarda
 solo su hash y reutilizar un refresh consumido revoca toda su familia.
+
 Cada login inicia una familia independiente. En un cliente con varias pestañas,
-coordina una sola renovación a la vez y guarda el nuevo refresh antes de volver
-a solicitarlo. Si dos peticiones presentan el mismo refresh, solo una puede
-rotarlo. La segunda detecta el uso repetido y revoca la familia, incluido el
-sucesor. Para esa familia hace falta iniciar sesión otra vez.
+coordina una sola renovación a la vez. Si dos peticiones presentan el mismo
+refresh, solo una puede rotarlo. La segunda detecta el uso repetido y revoca la
+familia, incluido el sucesor. Para esa familia hace falta iniciar sesión otra vez.
 
 El logout devuelve 204 y revoca la renovación de esa familia. El access ya
 emitido sirve hasta su vencimiento. Al restablecer la contraseña, cambia la
 versión de los tokens de la cuenta y se revocan sus sesiones: tanto los access
 como los refresh anteriores dejan de funcionar en todos los dispositivos.
-Este transporte JSON está destinado a Swagger y clientes de API. La integración
-de navegador con cookies, CORS y CSRF sigue en su propia tarjeta.
+
+El transporte JSON anterior sigue disponible para Swagger y clientes de API:
+login devuelve el refresh token y refresh/logout lo reciben en el cuerpo JSON.
+Para una aplicación de navegador, envía "X-Session-Transport: cookie" en
+login, refresh y logout. En ese modo, login entrega el refresh en una cookie
+HttpOnly y no lo incluye en el JSON. La cookie dura hasta siete días y la base
+guarda solo su hash.
+
+Configura "API_ALLOWED_ORIGINS" como una lista separada por comas de orígenes
+explícitos, sin rutas ni comodines. El transporte de navegador solo acepta esos
+orígenes. Refresh y logout requieren además que "X-CSRF-Token" coincida con la
+cookie legible "csrf_token". El refresh usa Path="/auth" y el CSRF usa
+Path="/". Login y refresh devuelven el CSRF también en el encabezado
+"X-CSRF-Token", expuesto por CORS para el origen permitido. El cliente
+conserva el último valor y lo reenvía en refresh y logout con
+"credentials: include", incluso cuando su página está en otro origen. La renovación rota las dos cookies; coordina una
+sola renovación a la vez entre pestañas. El logout devuelve 204, revoca la
+sesión y elimina las cookies. El access conserva su vencimiento.
+
+"REFRESH_COOKIE_SAMESITE" acepta "lax", "strict" o "none"; "none" requiere
+"REFRESH_COOKIE_SECURE=true". En producción con HTTPS, configura
+"REFRESH_COOKIE_SECURE=true".
 
 Referencia: [ejemplo del profesor](https://github.com/DrSolonius/JWT_auth_backend/tree/feat/aprobacion-cuentas-admin).
 
