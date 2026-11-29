@@ -78,15 +78,15 @@ Conviene revisar el archivo generado en `migrations/versions/` antes de aplicarl
 ## Observaciones
 
 - En PostgreSQL la API y las semillas comparan el historial con las revisiones
-  del código al arrancar. Solo Alembic modifica el esquema.
+  del cÃ³digo al arrancar. Solo Alembic modifica el esquema.
 - Para una base heredada, haga un respaldo con pg_dump y compare una copia
-  contra una base vacía migrada a la revisión candidata (tablas, índices,
+  contra una base vacÃ­a migrada a la revisiÃ³n candidata (tablas, Ã­ndices,
   claves, restricciones y columnas). Si difieren, concilie el esquema en la
   copia antes de considerar un stamp en la base original.
 
-## Verificar una instalación aislada
+## Verificar una instalaciÃ³n aislada
 
-Use un proyecto Compose independiente y puertos libres. Desde la raíz:
+Use un proyecto Compose independiente y puertos libres. Desde la raÃ­z:
 
 ```bash
 docker compose -p taller-qa up -d --wait db
