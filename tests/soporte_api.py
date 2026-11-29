@@ -7,9 +7,10 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 from typing import Any
+from http.cookiejar import CookieJar
 from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPCookieProcessor, ProxyHandler, Request, build_opener
 
 
 _ARRANQUE_API = """
@@ -84,7 +85,11 @@ with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as conexion:
 
 class ApiDePrueba:
     def __init__(
-        self, autenticar: bool = True, admin_email: str = "", admin_password: str = ""
+        self,
+        autenticar: bool = True,
+        admin_email: str = "",
+        admin_password: str = "",
+        cookies_seguras: bool = False,
     ) -> None:
         self._temporal = TemporaryDirectory(prefix="parte5-api")
         self.directorio = Path(self._temporal.name)
@@ -94,14 +99,22 @@ class ApiDePrueba:
         self._url: str | None = None
         self._cerrada = False
         self.ultimo_content_type: str | None = None
+        self.ultimo_headers: dict[str, str] = {}
+        self.ultimo_set_cookie: list[str] = []
         self.autenticar = autenticar
         self.admin_email = admin_email
         self.admin_password = admin_password
+        self.cookies_seguras = cookies_seguras
+        self._cookies = CookieJar()
         self.token: str | None = None
         self.secreto_jwt = secrets.token_urlsafe(48)
         self.password_prueba = secrets.token_urlsafe(24)
 
-        self._http = build_opener(ProxyHandler({}))
+        self._http = build_opener(ProxyHandler({}), HTTPCookieProcessor(self._cookies))
+
+    @property
+    def cookies(self) -> dict[str, str]:
+        return {cookie.name: cookie.value for cookie in self._cookies}
 
     @property
     def url(self) -> str:
@@ -129,6 +142,9 @@ class ApiDePrueba:
         entorno["JWT_SECRET_KEY"] = self.secreto_jwt
         entorno["ADMIN_EMAIL"] = self.admin_email
         entorno["ADMIN_PASSWORD"] = self.admin_password
+        entorno["API_ALLOWED_ORIGINS"] = "http://localhost:3000"
+        entorno["REFRESH_COOKIE_SECURE"] = str(self.cookies_seguras).lower()
+        entorno["REFRESH_COOKIE_SAMESITE"] = "lax"
 
         archivo_puerto = self.directorio / "puerto.txt"
         archivo_puerto.unlink(missing_ok=True)
@@ -248,6 +264,10 @@ class ApiDePrueba:
         with respuesta:
             estado = respuesta.code
             self.ultimo_content_type = respuesta.headers.get_content_type()
+            self.ultimo_headers = {
+                clave.lower(): valor for clave, valor in respuesta.headers.items()
+            }
+            self.ultimo_set_cookie = respuesta.headers.get_all("Set-Cookie", [])
             cuerpo = respuesta.read().decode("utf-8")
 
         if not cuerpo:
