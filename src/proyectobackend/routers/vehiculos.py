@@ -1,11 +1,9 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, Response, status
-from fastapi.responses import JSONResponse
 
 from proyectobackend.routers.dependencies import get_vehiculo_service
 from proyectobackend.schemas.error import (
-    ErrorDetail,
     ErrorResponse,
     respuesta_no_encontrada,
 )
@@ -24,42 +22,6 @@ router = APIRouter(
         422: {"model": ErrorResponse},
     },
 )
-
-
-def _formatear_error(ex: Exception) -> JSONResponse:
-    mensaje_completo = str(ex)
-
-    if ":" in mensaje_completo:
-        code, message = mensaje_completo.split(":", 1)
-    else:
-        code = "VEHICLE_ERROR"
-        message = mensaje_completo
-
-    status_code = status.HTTP_400_BAD_REQUEST
-
-    if code in [
-        "CLIENT_NOT_FOUND",
-        "VEHICLE_NOT_FOUND",
-    ]:
-        status_code = status.HTTP_404_NOT_FOUND
-
-    elif code in [
-        "VEHICLE_LICENSE_PLATE_ALREADY_EXISTS",
-        "VEHICLE_HAS_WORK_ORDERS",
-    ]:
-        status_code = status.HTTP_409_CONFLICT
-
-    respuesta = ErrorResponse(
-        error=ErrorDetail(
-            code=code,
-            message=message.strip(),
-        )
-    )
-
-    return JSONResponse(
-        status_code=status_code,
-        content=respuesta.model_dump(),
-    )
 
 
 @router.post(
@@ -81,11 +43,7 @@ def crear_vehiculo(
     vehiculo: VehiculoCreate,
     vehiculo_service: VehiculoService = Depends(get_vehiculo_service),
 ):
-    try:
-        return vehiculo_service.crear_vehiculo(vehiculo)
-
-    except (LookupError, ValueError) as error:
-        return _formatear_error(error)
+    return vehiculo_service.crear_vehiculo(vehiculo)
 
 
 @router.get(
@@ -122,11 +80,7 @@ def obtener_vehiculo(
     vehiculo_id: int,
     vehiculo_service: VehiculoService = Depends(get_vehiculo_service),
 ):
-    try:
-        return vehiculo_service.obtener_vehiculo_por_id(vehiculo_id)
-
-    except LookupError as error:
-        return _formatear_error(error)
+    return vehiculo_service.obtener_vehiculo_por_id(vehiculo_id)
 
 
 @router.patch(
@@ -149,14 +103,10 @@ def actualizar_vehiculo(
     vehiculo_data: VehiculoUpdate,
     vehiculo_service: VehiculoService = Depends(get_vehiculo_service),
 ):
-    try:
-        return vehiculo_service.actualizar_vehiculo(
-            vehiculo_id,
-            vehiculo_data,
-        )
-
-    except (LookupError, ValueError) as error:
-        return _formatear_error(error)
+    return vehiculo_service.actualizar_vehiculo(
+        vehiculo_id,
+        vehiculo_data,
+    )
 
 
 @router.delete(
@@ -180,12 +130,8 @@ def eliminar_vehiculo(
     vehiculo_id: int,
     vehiculo_service: VehiculoService = Depends(get_vehiculo_service),
 ):
-    try:
-        vehiculo_service.eliminar_vehiculo(vehiculo_id)
+    vehiculo_service.eliminar_vehiculo(vehiculo_id)
 
-        return Response(
-            status_code=status.HTTP_204_NO_CONTENT,
-        )
-
-    except (LookupError, ValueError) as error:
-        return _formatear_error(error)
+    return Response(
+        status_code=status.HTTP_204_NO_CONTENT,
+    )

@@ -1,4 +1,5 @@
 from typing import List
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.vehiculo import Vehiculo
 from proyectobackend.schemas.vehiculo import VehiculoCreate, VehiculoUpdate
 from proyectobackend.repositories.vehiculo_repository import VehiculoRepository
@@ -18,15 +19,17 @@ class VehiculoService:
             vehiculo_data.cliente_id
         )
         if not cliente_existente:
-            raise LookupError(
-                f"CLIENT_NOT_FOUND:No se encontró el cliente con ID {vehiculo_data.cliente_id}"
+            raise ErrorAplicacion(
+                "CLIENT_NOT_FOUND",
+                f"No se encontró el cliente con ID {vehiculo_data.cliente_id}",
             )
 
         # Validar patente única
         vehiculo_existente = self.repository.buscar_por_patente(vehiculo_data.patente)
         if vehiculo_existente:
-            raise ValueError(
-                f"VEHICLE_LICENSE_PLATE_ALREADY_EXISTS:Ya existe un vehículo registrado con la patente {vehiculo_data.patente}"
+            raise ErrorAplicacion(
+                "VEHICLE_LICENSE_PLATE_ALREADY_EXISTS",
+                f"Ya existe un vehículo registrado con la patente {vehiculo_data.patente}",
             )
 
         nuevo_vehiculo = Vehiculo(
@@ -47,8 +50,9 @@ class VehiculoService:
     def obtener_vehiculo_por_id(self, vehiculo_id: int) -> Vehiculo:
         vehiculo = self.repository.buscar_por_id(vehiculo_id)
         if not vehiculo:
-            raise LookupError(
-                f"VEHICLE_NOT_FOUND:Vehículo con ID {vehiculo_id} no encontrado"
+            raise ErrorAplicacion(
+                "VEHICLE_NOT_FOUND",
+                f"Vehículo con ID {vehiculo_id} no encontrado",
             )
         return vehiculo
 
@@ -66,8 +70,9 @@ class VehiculoService:
                 vehiculo_data.patente
             )
             if vehiculo_existente:
-                raise ValueError(
-                    f"VEHICLE_LICENSE_PLATE_ALREADY_EXISTS:Ya existe un vehículo registrado con la patente {vehiculo_data.patente}"
+                raise ErrorAplicacion(
+                    "VEHICLE_LICENSE_PLATE_ALREADY_EXISTS",
+                    f"Ya existe un vehículo registrado con la patente {vehiculo_data.patente}",
                 )
             vehiculo.patente = vehiculo_data.patente
 
@@ -80,8 +85,9 @@ class VehiculoService:
                 vehiculo_data.cliente_id
             )
             if not cliente_existente:
-                raise LookupError(
-                    f"CLIENT_NOT_FOUND:No se encontró el cliente con ID {vehiculo_data.cliente_id}"
+                raise ErrorAplicacion(
+                    "CLIENT_NOT_FOUND",
+                    f"No se encontró el cliente con ID {vehiculo_data.cliente_id}",
                 )
             vehiculo.cliente_id = vehiculo_data.cliente_id
 

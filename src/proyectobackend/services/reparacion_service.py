@@ -1,4 +1,5 @@
 from datetime import date
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.reparacion import Reparacion
 from proyectobackend.repositories.orden_trabajo_repositorio import (
     OrdenTrabajoRepository,
@@ -18,14 +19,16 @@ class ReparacionService:
 
     def crear_reparacion(self, dto: ReparacionCreate) -> Reparacion:
         if dto.fecha > date.today():
-            raise ValueError(
-                "INVALID_REPAIR_DATE:La fecha de la reparación no puede ser futura"
+            raise ErrorAplicacion(
+                "INVALID_REPAIR_DATE",
+                "La fecha de la reparación no puede ser futura",
             )
 
         orden = self._orden_repository.buscar_por_id(dto.orden_trabajo_id)
         if orden is None:
-            raise LookupError(
-                f"WORK_ORDER_NOT_FOUND:No se encontró la orden de trabajo con ID {dto.orden_trabajo_id}"
+            raise ErrorAplicacion(
+                "WORK_ORDER_NOT_FOUND",
+                f"No se encontró la orden de trabajo con ID {dto.orden_trabajo_id}",
             )
 
         # Mapeo de DTO (Schema) a Entidad de Dominio
@@ -46,8 +49,9 @@ class ReparacionService:
     def obtener_reparacion_por_id(self, reparacion_id: int) -> Reparacion:
         reparacion = self._repository.buscar_por_id(reparacion_id)
         if reparacion is None:
-            raise LookupError(
-                f"REPAIR_NOT_FOUND:No se encontró la reparación con ID {reparacion_id}"
+            raise ErrorAplicacion(
+                "REPAIR_NOT_FOUND",
+                f"No se encontró la reparación con ID {reparacion_id}",
             )
         return reparacion
 
@@ -56,15 +60,17 @@ class ReparacionService:
     ) -> Reparacion:
         reparacion = self._repository.buscar_por_id(reparacion_id)
         if reparacion is None:
-            raise LookupError(
-                f"REPAIR_NOT_FOUND:No se encontró la reparación con ID {reparacion_id}"
+            raise ErrorAplicacion(
+                "REPAIR_NOT_FOUND",
+                f"No se encontró la reparación con ID {reparacion_id}",
             )
 
         datos_actualizar = dto.model_dump(exclude_unset=True, exclude_none=True)
 
         if "fecha" in datos_actualizar and datos_actualizar["fecha"] > date.today():
-            raise ValueError(
-                "INVALID_REPAIR_DATE:La fecha de la reparación no puede ser futura"
+            raise ErrorAplicacion(
+                "INVALID_REPAIR_DATE",
+                "La fecha de la reparación no puede ser futura",
             )
 
         return self._repository.actualizar(reparacion_id, datos_actualizar)
@@ -72,7 +78,8 @@ class ReparacionService:
     def eliminar_reparacion(self, reparacion_id: int) -> None:
         reparacion = self._repository.buscar_por_id(reparacion_id)
         if reparacion is None:
-            raise LookupError(
-                f"REPAIR_NOT_FOUND:No se encontró la reparación con ID {reparacion_id}"
+            raise ErrorAplicacion(
+                "REPAIR_NOT_FOUND",
+                f"No se encontró la reparación con ID {reparacion_id}",
             )
         self._repository.eliminar(reparacion_id)
