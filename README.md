@@ -253,6 +253,13 @@ SELECT id, nombre, apellido FROM public.clientes ORDER BY id;
 Reinicia solo el visor con "docker compose restart adminer" y vuelve a consultar.
 Los registros se guardan en el volumen de PostgreSQL.
 
+
+Verificación local del 29/11/2026 en el proyecto aislado "taller-visor-qa":
+Adminer aceptó el login PostgreSQL y mostró las tablas. Tras recrear el
+contenedor de la API, los dos clientes conservaron exactamente sus datos y
+las cuatro tablas del taller mantuvieron dos registros cada una. La API
+volvió a responder 200 y Adminer siguió permitiendo consultar la base.
+
 ### Consultar PostgreSQL desde VS Code o pgAdmin
 
 Crear una conexión **PostgreSQL** y abrir las tablas del esquema `public`:
