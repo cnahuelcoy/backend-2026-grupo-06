@@ -248,26 +248,72 @@ También queda por verificar específicamente la expiración del token, el consu
 
 Archivo: `tests/integration/comprobar_aislamiento.py`
 
-Ejecutar:
+### Comando de ejecución
 
 ```bash
 uv run python tests/integration/comprobar_aislamiento.py
 ```
 
-Las comprobaciones revisan:
+### Comprobaciones realizadas
 
-- Configuración de Docker Compose.
-- Propiedad de los contenedores.
-- Identidad de la base de datos.
-- Volúmenes independientes.
-- Redes independientes.
-- Protección de recursos externos.
-- Limpieza ante errores.
-- Códigos de salida del ejecutor.
+- Validación de la configuración de Docker Compose.
+- Verificación de la propiedad de los contenedores.
+- Protección de bases de datos externas.
+- Rechazo de volúmenes ajenos al proyecto.
+- Rechazo de montajes incorrectos.
+- Protección de secretos JWT.
+- Validación de puertos locales.
+- Limpieza automática ante errores.
+- Control de códigos de salida.
+- Validación del alcance completo de integración.
+- Control de pruebas fallidas, omitidas y suites vacías.
 
-Antes de incorporar la recuperación de contraseña se registraron 18 comprobaciones aprobadas.
+### Resultados obtenidos
 
-Se debe repetir esta verificación debido a los cambios en el alcance completo del ejecutor.
+Fecha: 29 de noviembre de 2026.
+
+| Indicador | Resultado |
+|---|---:|
+| Pruebas ejecutadas | 18 |
+| Pruebas aprobadas | 18 |
+| Pruebas fallidas | 0 |
+| Errores | 0 |
+| Omitidas | 0 |
+| Tiempo de ejecución | 0,117 segundos |
+
+### Evidencia de terminal
+
+```text
+----------------------------------------------------------------------
+Ran 18 tests in 0.117s
+
+OK
+```
+
+Se actualizó la prueba del alcance completo del ejecutor
+para considerar la incorporación de la recuperación de
+contraseña de un solo uso.
+
+Las comprobaciones de aislamiento y los controles de
+errores se mantienen operativos.
+
+### Resumen general de la integración
+
+| Grupo | Ejecutadas | Aprobadas | Fallidas | Errores |
+|---|---:|---:|---:|---:|
+| Negocio PostgreSQL | 8 | 8 | 0 | 0 |
+| Seguridad PostgreSQL | 8 | 8 | 0 | 0 |
+| Comprobaciones del ejecutor | 18 | 18 | 0 | 0 |
+| **Total** | **34** | **34** | **0** | **0** |
+
+Porcentaje de aprobación: **100%**.
+
+Las 16 pruebas de integración utilizan PostgreSQL real.
+Las 18 comprobaciones del ejecutor utilizan pruebas
+controladas y simulaciones de errores.
+
+La limpieza real de Docker también fue confirmada
+durante la ejecución de integración PostgreSQL.
 
 ## 10. Limpieza automática
 

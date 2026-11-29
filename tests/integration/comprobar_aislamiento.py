@@ -191,9 +191,9 @@ class SalidaDelEjecutor(unittest.TestCase):
             nombres = [llamada.args[2] for llamada in casos.call_args_list]
             return codigo, nombres
 
-    def test_alcance_completo_no_aprueba_sin_recuperacion(self):
+    def test_alcance_completo_aprueba_con_todos_los_casos(self):
         codigo, nombres = self.ejecutar()
-        self.assertEqual(codigo, 1)
+        self.assertEqual(codigo, 0)
         self.assertEqual(nombres, ["CasosPostgresql", "CasosSeguridad"])
 
     def test_disponibles_ejecuta_negocio_y_seguridad(self):
