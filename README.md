@@ -212,6 +212,9 @@ docker compose up -d backend
 docker compose ps
 ```
 
+La API y el seeder requieren el esquema de PostgreSQL en la revisión actual.
+El modo `--verificar` solo consulta los datos.
+
 Se esperan dos registros iniciales por tabla. El seeder se puede repetir sin
 duplicarlos. En una base existente, revisar las migraciones antes de aplicar
 estos pasos; no borrar el volumen. Para revisar fallos de arranque:
