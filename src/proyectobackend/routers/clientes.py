@@ -9,7 +9,10 @@ from proyectobackend.schemas.cliente import (
     ClienteResponse,
     ClienteUpdate,
 )
-from proyectobackend.schemas.error import ErrorResponse
+from proyectobackend.schemas.error import (
+    ErrorResponse,
+    respuesta_no_encontrada,
+)
 from proyectobackend.services.cliente_service import ClienteService
 
 
@@ -83,7 +86,7 @@ def listar_clientes(
     status_code=status.HTTP_200_OK,
     summary="Obtener un cliente por ID",
     responses={
-        404: {"model": ErrorResponse},
+        404: respuesta_no_encontrada("CLIENT_NOT_FOUND", "Cliente no encontrado"),
     },
     description=(
         "Consulta un cliente por su identificador numérico. Devuelve 404 si no existe."
@@ -140,6 +143,10 @@ def actualizar_cliente(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Eliminar un cliente",
     responses={
+        403: {
+            "model": ErrorResponse,
+            "description": "Se requiere una cuenta administradora.",
+        },
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
     },

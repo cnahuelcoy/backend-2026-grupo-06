@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends, Query, status
 
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
 from proyectobackend.routers.dependencies import get_orden_trabajo_service
-from proyectobackend.schemas.error import ErrorResponse
+from proyectobackend.schemas.error import (
+    ErrorResponse,
+    respuesta_no_encontrada,
+)
 from proyectobackend.schemas.orden_trabajo_schemas import (
     OrdenTrabajoCreate,
     OrdenTrabajoListadoResponse,
@@ -49,7 +52,9 @@ def crear_orden_trabajo(
     response_model=OrdenTrabajoResponse,
     status_code=status.HTTP_200_OK,
     responses={
-        404: {"model": ErrorResponse},
+        404: respuesta_no_encontrada(
+            "WORK_ORDER_NOT_FOUND", "No se encontró la orden de trabajo con ID 99"
+        ),
     },
     summary="Obtener una orden de trabajo por ID",
     description=(

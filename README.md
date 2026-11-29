@@ -118,19 +118,21 @@ Un ejemplo de recorrido es "PATCH /ordenes-trabajo/1" con
 | Guarda los campos enviados y detecta conflictos | repositories/orden_trabajo_repositorio.py, método actualizar |
 
 El router devuelve 200 con la orden, 404 si no existe y 409 si hay un conflicto.
-Los diagramas siguientes muestran las mismas capas.
+El recorrido de login, refresh y recuperación, junto con las responsabilidades de cada capa,
+se detalla en [Arquitectura y seguridad](docs/arquitectura.md).
+El PATCH también valida Bearer en "routers/auth_dependencies.py" antes de ejecutar el servicio.
 
 ## Diagramas del sistema
 
 ### UML de clases
 
-Representa las cuatro entidades del dominio y sus relaciones.
+Representa las entidades del taller, Usuario y Sesion, y las responsabilidades de seguridad.
 
 ![UML de clases](docs/diagramas/uml-dominio.svg)
 
 ### Diagrama entidad-relación
 
-Muestra las tablas, claves y relaciones de la base de datos.
+Muestra las tablas, claves y relaciones, incluidos usuarios, sesiones y recuperación hasta "0004".
 
 ![Diagrama entidad-relación](docs/diagramas/erd-postgresql.svg)
 
@@ -211,6 +213,9 @@ docker compose run --rm backend uv run --no-sync python scripts/seed_db.py
 docker compose up -d backend
 docker compose ps
 ```
+
+La API y el seeder requieren el esquema de PostgreSQL en la revisión actual.
+El modo `--verificar` solo consulta los datos.
 
 Se esperan dos registros iniciales por tabla. El seeder se puede repetir sin
 duplicarlos. En una base existente, revisar las migraciones antes de aplicar
@@ -309,6 +314,23 @@ docker compose exec backend uv run --no-sync python scripts/seed_db.py --verific
 El seeder está preparado para ejecutarse nuevamente sin duplicar sus datos iniciales. También permite comprobar el rollback ante un error controlado.
 
 Estas pruebas y los datos utilizados se explican en [docs/seeders.md](docs/seeders.md).
+
+### Carga ampliada de datos
+
+Para cargar 25 registros ficticios por entidad:
+
+```powershell
+docker compose exec backend uv run --no-sync python scripts/seed_db.py --ampliada
+```
+
+La carga conserva las dos semillas básicas y agrega los registros restantes hasta completar 25 semillas por entidad, sin generar duplicados.
+
+Para verificar los registros y sus relaciones:
+
+```powershell
+docker compose exec backend uv run --no-sync python scripts/seed_db.py --ampliada --verificar
+```
+
 
 ## Pruebas automatizadas
 

@@ -13,10 +13,25 @@ class ClienteBase(BaseModel):
 
 
 class ClienteCreate(ClienteBase):
-    pass
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "nombre": "Ana",
+                    "apellido": "Rojas",
+                    "telefono": "+56900000001",
+                    "email": "ana@example.com",
+                    "direccion": "Calle Taller 12",
+                }
+            ]
+        }
+    )
 
 
 class ClienteUpdate(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"direccion": "Calle Taller 18"}]}
+    )
     nombre: str | None = Field(default=None, min_length=2, max_length=50)
     apellido: str | None = Field(default=None, min_length=2, max_length=50)
     telefono: str | None = Field(default=None, min_length=8, max_length=15)
@@ -27,7 +42,21 @@ class ClienteUpdate(BaseModel):
 
 
 class ClienteResponse(ClienteBase):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 1,
+                    "nombre": "Ana",
+                    "apellido": "Rojas",
+                    "telefono": "+56900000001",
+                    "email": "ana@example.com",
+                    "direccion": "Calle Taller 12",
+                }
+            ]
+        },
+        from_attributes=True,
+    )
 
     id: int
 

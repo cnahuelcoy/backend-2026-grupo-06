@@ -3,7 +3,10 @@ from typing import List
 from fastapi import APIRouter, Depends, Response, status
 
 from proyectobackend.routers.dependencies import get_vehiculo_service
-from proyectobackend.schemas.error import ErrorResponse
+from proyectobackend.schemas.error import (
+    ErrorResponse,
+    respuesta_no_encontrada,
+)
 from proyectobackend.schemas.vehiculo import (
     VehiculoCreate,
     VehiculoResponse,
@@ -64,7 +67,9 @@ def listar_vehiculos(
     response_model=VehiculoResponse,
     status_code=status.HTTP_200_OK,
     responses={
-        404: {"model": ErrorResponse},
+        404: respuesta_no_encontrada(
+            "VEHICLE_NOT_FOUND", "Vehículo con ID 99 no encontrado"
+        ),
     },
     summary="Obtener un vehículo por ID",
     description=(
@@ -108,6 +113,10 @@ def actualizar_vehiculo(
     "/{vehiculo_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
+        403: {
+            "model": ErrorResponse,
+            "description": "Se requiere una cuenta administradora.",
+        },
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
     },

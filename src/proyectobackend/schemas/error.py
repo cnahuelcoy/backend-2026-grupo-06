@@ -11,3 +11,12 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+def respuesta_no_encontrada(codigo: str, mensaje: str) -> dict:
+    ejemplo = ErrorResponse(error=ErrorDetail(code=codigo, message=mensaje))
+    return {
+        "model": ErrorResponse,
+        "description": mensaje,
+        "content": {"application/json": {"example": ejemplo.model_dump()}},
+    }

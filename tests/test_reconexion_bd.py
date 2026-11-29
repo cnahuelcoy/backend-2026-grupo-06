@@ -109,6 +109,18 @@ engine.dispose()
             port=5432,
             database="reconexion_test",
         ).render_as_string(hide_password=False)
+        docker(
+            "run",
+            "--rm",
+            "--network",
+            nombre,
+            "-e",
+            "DATABASE_URL=" + database_url,
+            "proyectobackend-backend",
+            "/app/.venv/bin/alembic",
+            "upgrade",
+            "head",
+        )
         src = Path(__file__).resolve().parents[1] / "src"
         docker(
             "run",
