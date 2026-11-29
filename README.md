@@ -162,7 +162,7 @@ La gestión de dependencias y del entorno del proyecto se realiza mediante `uv`.
 
 ## Instalación y ejecución con Docker
 
-El proyecto utiliza Docker Compose para ejecutar dos contenedores: uno para FastAPI y otro para PostgreSQL 17.
+El proyecto utiliza Docker Compose para ejecutar tres contenedores para FastAPI, PostgreSQL 17 y Adminer.
 
 ### Requisitos
 
@@ -231,6 +231,34 @@ docker compose logs --tail 50 backend db
 - **Swagger/OpenAPI:** http://localhost:8000/docs
 
 Desde Swagger se pueden consultar los endpoints, revisar los esquemas y realizar solicitudes directamente desde el navegador.
+
+### Ver la base desde Adminer
+
+```powershell
+docker compose up -d db adminer
+```
+
+Abre http://localhost:8080 y selecciona "PostgreSQL". Usa "db" como servidor,
+el usuario y la contraseña de PostgreSQL de ".env", y "POSTGRES_DB" como base.
+Abre el esquema "public" para consultar las tablas y los registros del seeder.
+El visor está disponible en este equipo y requiere las credenciales de PostgreSQL.
+
+Para contrastar con el cliente creado en Swagger, ejecuta en Adminer:
+
+```sql
+SELECT current_database();
+SELECT id, nombre, apellido FROM public.clientes ORDER BY id;
+```
+
+Reinicia solo el visor con "docker compose restart adminer" y vuelve a consultar.
+Los registros se guardan en el volumen de PostgreSQL.
+
+
+Verificación local del 29/11/2026 en el proyecto aislado "taller-visor-qa":
+Adminer aceptó el login PostgreSQL y mostró las tablas. Tras recrear el
+contenedor de la API, los dos clientes conservaron exactamente sus datos y
+las cuatro tablas del taller mantuvieron dos registros cada una. La API
+volvió a responder 200 y Adminer siguió permitiendo consultar la base.
 
 ### Consultar PostgreSQL desde VS Code o pgAdmin
 
