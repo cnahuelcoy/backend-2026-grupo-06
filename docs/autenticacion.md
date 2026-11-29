@@ -56,3 +56,26 @@ Este transporte JSON está destinado a Swagger y clientes de API. La integració
 de navegador con cookies, CORS y CSRF sigue en su propia tarjeta.
 
 Referencia: [ejemplo del profesor](https://github.com/DrSolonius/JWT_auth_backend/tree/feat/aprobacion-cuentas-admin).
+
+## Recuperar una cuenta
+
+Configure `RESET_JWT_SECRET` con al menos 32 bytes aleatorios y una clave
+distinta de `JWT_SECRET_KEY`. Configure `RESET_SMTP_HOST`, `RESET_SMTP_PORT`,
+`RESET_SMTP_FROM` y, si el servidor los exige, `RESET_SMTP_USER` y
+`RESET_SMTP_PASSWORD`. El transporte utiliza STARTTLS de forma predeterminada.
+Aplique `alembic upgrade head` antes de iniciar la versión nueva.
+
+Un POST a `/auth/recuperacion` con el correo devuelve 202. Se emite como máximo
+un permiso por cuenta cada cinco minutos. El correo contiene un código válido
+durante diez minutos. Envíelo junto con la contraseña nueva a
+`/auth/restablecer`. Un 204 indica que se requiere un nuevo login.
+
+Para la prueba de extremo a extremo, use exclusivamente un buzón local aislado:
+
+```powershell
+docker run --rm -d --name taller-mailpit -p 127.0.0.1::1025 -p 127.0.0.1::8025 axllent/mailpit:v1.27
+$env:RESET_SMTP_PORT = (docker port taller-mailpit 1025).Split(':')[-1]
+$env:MAILPIT_HTTP_PORT = (docker port taller-mailpit 8025).Split(':')[-1]
+uv run python -m unittest tests.test_recuperacion_correo
+docker stop taller-mailpit
+```
