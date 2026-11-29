@@ -43,3 +43,28 @@ class TokenResponse(BaseModel):
 class RefreshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     refresh_token: SecretStr = Field(min_length=1, max_length=256)
+
+
+
+class RecuperacionRequest(IdentificadorUsuario):
+    pass
+
+
+class RestablecimientoRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: SecretStr = Field(
+        min_length=64,
+        max_length=256,
+    )
+
+    nueva_password: SecretStr = Field(
+        min_length=12,
+        max_length=128,
+        exclude=True,
+    )
+
+
+class RecuperacionResponse(BaseModel):
+    mensaje: str
+
