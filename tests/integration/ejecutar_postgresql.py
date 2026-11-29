@@ -28,14 +28,22 @@ class EntornoPostgresql:
         self.proyecto = f"taller-integracion-{uuid.uuid4().hex}"
         self.archivo = COMPOSE
         self.docker = (
-            ["sudo", "-n", "--preserve-env=INTEGRACION_JWT_SECRET"] if sudo else []
+            [
+                "sudo",
+                "-n",
+                "--preserve-env=INTEGRACION_JWT_SECRET,INTEGRACION_RESET_SECRET",
+            ]
+            if sudo
+            else []
         ) + ["docker"]
         self.entorno = {
             k: v for k, v in os.environ.items() if not k.startswith("COMPOSE_")
         }
         self.entorno["INTEGRACION_JWT_SECRET"] = secrets.token_urlsafe(48)
+        self.entorno["INTEGRACION_RESET_SECRET"] = secrets.token_urlsafe(48)
         self.http = build_opener(ProxyHandler({}))
         self.url = None
+        self.url_mailpit = None
 
     def ejecutar(self, *args, timeout=180):
         resultado = subprocess.run(
@@ -47,6 +55,8 @@ class EntornoPostgresql:
         )
         if resultado.returncode:
             detalle = resultado.stderr.replace(URL_ESPERADA, "[URL de pruebas]")
+            for clave in ("INTEGRACION_JWT_SECRET", "INTEGRACION_RESET_SECRET"):
+                detalle = detalle.replace(self.entorno[clave], "[secreto de prueba]")
             raise RuntimeError(
                 f"Docker falló ({resultado.returncode}): {detalle[-4000:]}"
             )
@@ -67,8 +77,37 @@ class EntornoPostgresql:
         config = json.loads(self.compose("config", "--format", "json"))
         servicios = config["services"]
         exigir(config.get("name") == self.proyecto, "Proyecto inesperado")
-        exigir(set(servicios) == {"db", "backend"}, "Servicios inesperados")
+        exigir(set(servicios) == {"db", "backend", "mailpit"}, "Servicios inesperados")
         db, backend = servicios["db"], servicios["backend"]
+        mailpit = servicios["mailpit"]
+        exigir(
+            backend["environment"].get("RESET_JWT_SECRET")
+            == self.entorno["INTEGRACION_RESET_SECRET"]
+            != self.entorno["INTEGRACION_JWT_SECRET"],
+            "Secreto de recuperación incorrecto",
+        )
+        for clave, valor in {
+            "RESET_SMTP_HOST": "mailpit",
+            "RESET_SMTP_PORT": "1025",
+            "RESET_SMTP_TLS": "false",
+            "RESET_PUBLIC_URL": "http://localhost:8000",
+        }.items():
+            exigir(backend["environment"].get(clave) == valor, "Correo no aislado")
+        exigir(
+            not backend["environment"].get("RESET_SMTP_USER")
+            and not backend["environment"].get("RESET_SMTP_PASSWORD"),
+            "Credenciales SMTP inesperadas",
+        )
+        puertos_mail = mailpit.get("ports", [])
+        exigir(
+            len(puertos_mail) == 1
+            and puertos_mail[0].get("host_ip") == "127.0.0.1"
+            and puertos_mail[0].get("target") == 8025
+            and puertos_mail[0].get("published") in (None, "", "0", 0)
+            and not mailpit.get("volumes")
+            and mailpit.get("image", "").startswith("axllent/mailpit:"),
+            "Mailpit no aislado",
+        )
         for clave, valor in {
             "POSTGRES_USER": "integracion",
             "POSTGRES_PASSWORD": "clave_solo_pruebas",
@@ -176,13 +215,27 @@ class EntornoPostgresql:
                 )
                 if tipo == "container":
                     servicio = etiquetas.get("com.docker.compose.service")
-                    exigir(servicio in {"db", "backend"}, "Contenedor inesperado")
+                    exigir(
+                        servicio in {"db", "backend", "mailpit"},
+                        "Contenedor inesperado",
+                    )
                     servicios.add(servicio)
                     exigir(
                         etiquetas.get("com.docker.compose.project.config_files")
                         == str(self.archivo),
                         "Archivo Compose inesperado",
                     )
+                    if servicio == "mailpit":
+                        exigir(not datos.get("Mounts"), "Montajes Mailpit inesperados")
+                        publicados = datos["HostConfig"].get("PortBindings") or {}
+                        exigir(
+                            set(publicados) == {"8025/tcp"}
+                            and all(
+                                p.get("HostIp") == "127.0.0.1"
+                                for p in publicados["8025/tcp"]
+                            ),
+                            "Puerto real Mailpit incorrecto",
+                        )
                     if servicio == "db":
                         montajes = datos["Mounts"]
                         exigir(
@@ -238,7 +291,8 @@ class EntornoPostgresql:
         )
 
     def preparar(self):
-        self.compose("up", "-d", "--wait", "--wait-timeout", "90", "db")
+        self.compose("up", "-d", "--wait", "--wait-timeout", "90", "db", "mailpit")
+        self.esperar_mailpit()
         self.verificar_recursos(requeridos=True)
         print("PostgreSQL saludable; destino verificado.", flush=True)
         self.compose("build", "backend", timeout=900)
@@ -304,6 +358,7 @@ if not esperado or actual != esperado:
         self.compose("up", "-d", "--no-deps", "backend")
         self.esperar_api()
         self.verificar_recursos(requeridos=True)
+        exigir(bool(self.compose("ps", "-q", "mailpit").strip()), "Falta Mailpit")
 
     def solicitar(self, metodo, ruta, datos=None, headers=None):
         contenido = None if datos is None else json.dumps(datos).encode()
@@ -320,6 +375,23 @@ if not esperado or actual != esperado:
         with respuesta:
             cuerpo = respuesta.read()
             return respuesta.code, json.loads(cuerpo) if cuerpo else None
+
+    def esperar_mailpit(self):
+        direccion = self.compose("port", "mailpit", "8025").strip()
+        exigir(direccion.startswith("127.0.0.1:"), "Puerto Mailpit no local")
+        self.url_mailpit = f"http://{direccion}"
+        limite = time.monotonic() + 60
+        while time.monotonic() < limite:
+            try:
+                with self.http.open(
+                    self.url_mailpit + "/api/v1/messages", timeout=4
+                ) as respuesta:
+                    if respuesta.code == 200:
+                        return
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.25)
+        raise RuntimeError("Mailpit no disponible")
 
     def esperar_api(self):
         direccion = self.compose("port", "backend", "8000").strip()
@@ -426,7 +498,7 @@ def main():
     alcance.add_argument(
         "--solo-disponibles",
         action="store_true",
-        help="Ejecutar negocio y autenticación/refresh; excluye recuperación pendiente",
+        help="Ejecutar negocio, autenticación, refresh y recuperación",
     )
     args = parser.parse_args()
     entorno = EntornoPostgresql(args.sudo)

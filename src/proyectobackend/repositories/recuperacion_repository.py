@@ -1,102 +1,56 @@
-from datetime import datetime, timedelta, timezone
-
-from sqlalchemy import select, update
+from datetime import timedelta
+from sqlalchemy import or_, update
 
 from proyectobackend.database.session import SessionLocal
-from proyectobackend.models.recuperacion import RecuperacionModel
 from proyectobackend.models.usuario import UsuarioModel
 from proyectobackend.models.sesion import SesionModel
 
 
 class RecuperacionRepository:
-    def __init__(self, sesiones=None):
-        self.sesiones = sesiones if sesiones is not None else SessionLocal
+    def emitir(self, email, jti, ahora):
+        with SessionLocal.begin() as db:
+            return db.scalar(
+                update(UsuarioModel)
+                .where(
+                    UsuarioModel.email == email,
+                    UsuarioModel.activo.is_(True),
+                    or_(
+                        UsuarioModel.recuperacion_solicitada.is_(None),
+                        UsuarioModel.recuperacion_solicitada
+                        <= ahora - timedelta(minutes=5),
+                    ),
+                )
+                .values(recuperacion_jti=jti, recuperacion_solicitada=ahora)
+                .returning(UsuarioModel.id)
+            )
 
-    def crear(self, usuario_id: int, token_hash: str) -> bool:
-        with self.sesiones.begin() as session:
-            usuario = session.scalar(
+    def consumir(self, usuario_id, jti, hash_nuevo, ahora):
+        with SessionLocal.begin() as db:
+            resultado = db.execute(
                 update(UsuarioModel)
                 .where(
                     UsuarioModel.id == usuario_id,
                     UsuarioModel.activo.is_(True),
+                    UsuarioModel.recuperacion_jti == jti,
+                    UsuarioModel.recuperacion_solicitada
+                    > ahora - timedelta(minutes=10),
                 )
-                .values(version_tokens=UsuarioModel.version_tokens)
-                .returning(UsuarioModel)
-            )
-
-            if usuario is None:
-                return False
-
-            ahora = datetime.now(timezone.utc)
-
-            recuperacion = RecuperacionModel(
-                usuario_id=usuario.id,
-                token_hash=token_hash,
-                version_tokens=usuario.version_tokens,
-                creada_en=ahora,
-                expira_en=ahora + timedelta(minutes=15),
-            )
-
-            session.add(recuperacion)
-
-            return True
-
-    def consumir(
-        self,
-        token_hash: str,
-        password_hash: str,
-    ) -> bool:
-
-        with self.sesiones.begin() as session:
-            usuario_id = (
-                select(RecuperacionModel.usuario_id)
-                .where(RecuperacionModel.token_hash == token_hash)
-                .scalar_subquery()
-            )
-
-            usuario = session.scalar(
-                update(UsuarioModel)
-                .where(
-                    UsuarioModel.id == usuario_id,
-                    UsuarioModel.activo.is_(True),
+                .values(
+                    password_hash=hash_nuevo,
+                    recuperacion_jti=None,
+                    intentos_fallidos=0,
+                    bloqueado_hasta=None,
+                    version_tokens=UsuarioModel.version_tokens + 1,
                 )
-                .values(version_tokens=UsuarioModel.version_tokens)
-                .returning(UsuarioModel)
             )
-
-            if usuario is None:
-                return False
-
-            ahora = datetime.now(timezone.utc)
-
-            resultado = session.execute(
-                update(RecuperacionModel)
-                .where(
-                    RecuperacionModel.token_hash == token_hash,
-                    RecuperacionModel.usuario_id == usuario.id,
-                    RecuperacionModel.consumida_en.is_(None),
-                    RecuperacionModel.expira_en > ahora,
-                    RecuperacionModel.creada_en <= ahora,
-                    RecuperacionModel.version_tokens == usuario.version_tokens,
-                )
-                .values(consumida_en=ahora)
-            )
-
             if resultado.rowcount != 1:
                 return False
-
-            usuario.password_hash = password_hash
-            usuario.version_tokens += 1
-            usuario.intentos_fallidos = 0
-            usuario.bloqueado_hasta = None
-
-            session.execute(
+            db.execute(
                 update(SesionModel)
                 .where(
-                    SesionModel.usuario_id == usuario.id,
+                    SesionModel.usuario_id == usuario_id,
                     SesionModel.revocada_en.is_(None),
                 )
                 .values(revocada_en=ahora)
             )
-
             return True

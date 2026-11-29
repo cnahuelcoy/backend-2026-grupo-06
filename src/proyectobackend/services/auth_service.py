@@ -1,4 +1,3 @@
-from proyectobackend.repositories.recuperacion_repository import RecuperacionRepository
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 from secrets import token_urlsafe
@@ -16,10 +15,6 @@ from proyectobackend.security.password_hasher import PasswordHasher
 
 
 class CredencialesInvalidas(ValueError):
-    pass
-
-
-class TokenRecuperacionInvalido(ValueError):
     pass
 
 
@@ -118,28 +113,3 @@ class AuthService:
 
     def cerrar_sesion(self, refresh: str) -> None:
         SesionRepository(self.usuarios.sesiones).cerrar(self._hash_refresh(refresh))
-
-    def solicitar_recuperacion(self, email: str) -> str | None:
-        usuario = self.usuarios.buscar_por_email(email)
-
-        if usuario is None or not usuario.activo:
-            return None
-
-        token = token_urlsafe(48)
-        token_hash = sha256(token.encode()).hexdigest()
-
-        repositorio = RecuperacionRepository(self.usuarios.sesiones)
-
-        if not repositorio.crear(usuario.id, token_hash):
-            return None
-
-        return token
-
-    def restablecer_password(self, token: str, nueva_password: str) -> None:
-        token_hash = sha256(token.encode()).hexdigest()
-        password_hash = self.hasher.hashear(nueva_password)
-
-        repositorio = RecuperacionRepository(self.usuarios.sesiones)
-
-        if not repositorio.consumir(token_hash, password_hash):
-            raise TokenRecuperacionInvalido()

@@ -15,6 +15,11 @@ services:
       timeout: 5s
       retries: 30
 
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1::8025"
+
   backend:
     build:
       context: ../..
@@ -24,11 +29,18 @@ services:
       JWT_ACCESS_MINUTES: "15"
       ADMIN_EMAIL: ""
       ADMIN_PASSWORD: ""
+      RESET_JWT_SECRET: ${INTEGRACION_RESET_SECRET:?Usar ejecutar_postgresql.py}
+      RESET_SMTP_HOST: mailpit
+      RESET_SMTP_PORT: "1025"
+      RESET_SMTP_TLS: "false"
+      RESET_PUBLIC_URL: "http://localhost:8000"
     ports:
       - "127.0.0.1::8000"
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
 volumes:
-  datos_prueba:
+ datos_prueba:

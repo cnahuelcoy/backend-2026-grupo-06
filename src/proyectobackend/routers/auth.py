@@ -1,14 +1,3 @@
-import logging
-
-from proyectobackend.services.correo_service import CorreoService
-from proyectobackend.services.auth_service import TokenRecuperacionInvalido
-
-from proyectobackend.schemas.autenticacion import (
-    RecuperacionRequest,
-    RecuperacionResponse,
-    RestablecimientoRequest,
-)
-
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from proyectobackend.domain.usuario import EmailUsuarioDuplicado, Usuario
@@ -131,61 +120,3 @@ def cerrar(datos: RefreshRequest, servicio: AuthService = Depends(get_auth_servi
 )
 def me(usuario: Usuario = Depends(get_usuario_actual)):
     return usuario
-
-
-@router.post(
-    "/recuperacion",
-    response_model=RecuperacionResponse,
-    status_code=202,
-    summary="Solicitar recuperación de contraseña",
-)
-def solicitar_recuperacion(
-    datos: RecuperacionRequest,
-    servicio: AuthService = Depends(get_auth_service),
-):
-    token = servicio.solicitar_recuperacion(datos.email)
-
-    if token is not None:
-        try:
-            CorreoService().enviar_recuperacion(datos.email, token)
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "No se pudo enviar el correo de recuperación"
-            )
-
-    return RecuperacionResponse(
-        mensaje=(
-            "Si la cuenta existe, recibirás instrucciones para recuperar tu contraseña."
-        )
-    )
-
-
-@router.post(
-    "/restablecer",
-    status_code=204,
-    summary="Restablecer contraseña",
-    responses={400: {"model": ErrorResponse}},
-)
-def restablecer_password(
-    datos: RestablecimientoRequest,
-    servicio: AuthService = Depends(get_auth_service),
-):
-    try:
-        servicio.restablecer_password(
-            datos.token.get_secret_value(),
-            datos.nueva_password.get_secret_value(),
-        )
-    except TokenRecuperacionInvalido:
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "code": "INVALID_RECOVERY_TOKEN",
-                "message": "Token inválido, vencido o utilizado",
-                "details": [],
-            },
-        ) from None
-
-    return Response(
-        status_code=204,
-        headers={"Cache-Control": "no-store"},
-    )

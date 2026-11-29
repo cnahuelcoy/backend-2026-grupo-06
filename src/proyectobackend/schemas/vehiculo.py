@@ -19,10 +19,24 @@ class VehiculoBase(BaseModel):
 
 
 class VehiculoCreate(VehiculoBase):
-    pass
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "patente": "AB1234",
+                    "marca": "Toyota",
+                    "modelo": "Yaris",
+                    "anio": 2021,
+                    "kilometraje": 28000,
+                    "cliente_id": 1,
+                }
+            ]
+        }
+    )
 
 
 class VehiculoUpdate(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"kilometraje": 28500}]})
     patente: Optional[str] = Field(
         None,
         min_length=6,
@@ -49,4 +63,19 @@ class VehiculoUpdate(BaseModel):
 class VehiculoResponse(VehiculoBase):
     id: int
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 1,
+                    "patente": "AB1234",
+                    "marca": "Toyota",
+                    "modelo": "Yaris",
+                    "anio": 2021,
+                    "kilometraje": 28000,
+                    "cliente_id": 1,
+                }
+            ]
+        },
+        from_attributes=True,
+    )

@@ -41,3 +41,7 @@ class UsuarioModel(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     bloqueado_hasta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recuperacion_jti: Mapped[str | None] = mapped_column(String(36))
+    recuperacion_solicitada: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )

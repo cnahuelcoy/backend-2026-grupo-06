@@ -3,6 +3,7 @@
 from hashlib import sha256
 import json
 import secrets
+import time
 import unittest
 
 
@@ -224,84 +225,60 @@ check.assertTrue(usuario.password_hash.startswith("$argon2id$"))
     def test_recuperacion_password_de_un_solo_uso(self):
         usuario = self.registrar()
         identidad = self.login()
-
-        token = secrets.token_urlsafe(48)
-        token_hash = sha256(token.encode()).hexdigest()
-        nueva_password = secrets.token_urlsafe(24)
-
-        self.entorno.python_contenedor(f"""
-from proyectobackend.database.session import engine
-from proyectobackend.repositories.recuperacion_repository import (
-    RecuperacionRepository,
-)
-
-if engine.dialect.name != "postgresql":
-    raise RuntimeError("Se requiere PostgreSQL")
-
-creado = RecuperacionRepository().crear(
-    {usuario["id"]!r},
-    {token_hash!r},
-)
-
-if not creado:
-    raise RuntimeError("No se creó la recuperación")
-""")
-
-        self.entorno.reiniciar()
-
-        datos = {
-            "token": token,
-            "nueva_password": nueva_password,
-        }
-
-        self.solicitar(
+        email = self.datos["email"]
+        desconocida = self.solicitar(
             "POST",
-            "/auth/restablecer",
-            datos,
-            esperado=204,
+            "/auth/recuperacion",
+            {"email": f"{secrets.token_hex(16)}@example.com"},
+            esperado=202,
         )
-
-        error = self.solicitar(
-            "POST",
-            "/auth/restablecer",
-            datos,
-            esperado=400,
-        )
-
         self.assertEqual(
-            error["error"]["code"],
-            "INVALID_RECOVERY_TOKEN",
+            self.solicitar(
+                "POST", "/auth/recuperacion", {"email": email}, esperado=202
+            ),
+            desconocida,
         )
-
-        self.solicitar(
-            "POST",
-            "/auth/login",
-            self.datos,
-            esperado=401,
-        )
-
-        self.solicitar(
-            "GET",
-            "/auth/me",
-            esperado=401,
-            token=identidad["access_token"],
-        )
-
+        buzon = self.entorno.url_mailpit
+        self.assertIsNotNone(buzon)
+        recibidos = []
+        limite = time.monotonic() + 15
+        while time.monotonic() < limite:
+            with self.entorno.http.open(
+                buzon + "/api/v1/messages", timeout=4
+            ) as respuesta:
+                recibidos = [
+                    m
+                    for m in json.load(respuesta)["messages"]
+                    if any(d["Address"] == email for d in m["To"])
+                ]
+            if recibidos:
+                break
+            time.sleep(0.2)
+        self.assertEqual(len(recibidos), 1)
+        with self.entorno.http.open(
+            buzon + "/api/v1/message/" + recibidos[0]["ID"], timeout=4
+        ) as respuesta:
+            texto = json.load(respuesta)["Text"]
+        self.assertTrue("http://localhost:8000/docs" in texto)
+        token = texto.strip().splitlines()[-1]
+        self.assertTrue(bool(token))
+        self.entorno.reiniciar()
+        nueva_password = secrets.token_urlsafe(24)
+        datos = {"token": token, "password": nueva_password}
+        self.solicitar("POST", "/auth/restablecer", datos, esperado=204)
+        error = self.solicitar("POST", "/auth/restablecer", datos, esperado=400)
+        self.assertEqual(error["error"]["code"], "INVALID_RESET_TOKEN")
+        self.solicitar("POST", "/auth/login", self.datos, esperado=401)
+        self.solicitar("GET", "/auth/me", esperado=401, token=identidad["access_token"])
         self.solicitar(
             "POST",
             "/auth/refresh",
             {"refresh_token": identidad["refresh_token"]},
             esperado=401,
         )
-
+        self.assertTrue(self.sesion(identidad["refresh_token"])["revocada"])
         self.datos["password"] = nueva_password
         nuevos = self.login()
-
         self.assertEqual(
-            self.solicitar(
-                "GET",
-                "/auth/me",
-                token=nuevos["access_token"],
-            ),
-            usuario,
+            self.solicitar("GET", "/auth/me", token=nuevos["access_token"]), usuario
         )

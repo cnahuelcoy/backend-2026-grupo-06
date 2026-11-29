@@ -10,7 +10,6 @@ from proyectobackend.database.session import DATABASE_URL
 from proyectobackend.models import (
     cliente,
     orden_trabajo,
-    recuperacion,
     reparacion,
     sesion,
     usuario,
