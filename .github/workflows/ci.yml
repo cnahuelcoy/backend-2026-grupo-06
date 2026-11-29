@@ -56,16 +56,19 @@ jobs:
         run: |
           set -euo pipefail
           : "${MAILPIT_HTTP_PORT:?Missing Mailpit HTTP port}" "${RESET_SMTP_PORT:?Missing SMTP port}"
-          uv run --no-sync coverage run -m unittest discover -v -s tests -t . 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
+          uv run --no-sync python -m scripts.report_coverage 2>&1 | tee "$RUNNER_TEMP/backend-tests.log"
           grep -E '^test_cambio_unico_revoca_sesiones_y_exige_login .* \.\.\. ok$' "$RUNNER_TEMP/backend-tests.log"
           echo 'Mailpit recovery E2E: passed (real SMTP delivery and HTTP reset).' >> "$GITHUB_STEP_SUMMARY"
-      - run: uv run --no-sync coverage combine
-      - run: uv run --no-sync coverage xml
+      - name: Publish test counts and coverage by level
+        if: always() && hashFiles('coverage-summary.md') != ''
+        run: cat coverage-summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('coverage.xml') != ''
         with:
           name: coverage
-          path: coverage.xml
-      - run: uv run --no-sync coverage report --show-missing --fail-under=85
+          path: |
+            coverage.xml
+            coverage-summary.md
       - if: github.event_name == 'push'
         run: docker save proyectobackend-backend -o backend-image.tar
       - if: github.event_name == 'push'
