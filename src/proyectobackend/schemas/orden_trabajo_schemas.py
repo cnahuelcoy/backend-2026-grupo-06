@@ -6,7 +6,20 @@ from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
 
 
 class OrdenTrabajoCreate(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "vehiculo_id": 1,
+                    "fecha_ingreso": "2026-11-29",
+                    "descripcion_problema": "Revisar los frenos delanteros",
+                    "estado": "pendiente",
+                    "kilometraje_ingreso": 28000,
+                }
+            ]
+        },
+        str_strip_whitespace=True,
+    )
 
     vehiculo_id: int = Field(gt=0)
     fecha_ingreso: date
@@ -16,7 +29,10 @@ class OrdenTrabajoCreate(BaseModel):
 
 
 class OrdenTrabajoUpdate(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"kilometraje_ingreso": 28500}]},
+        str_strip_whitespace=True,
+    )
 
     vehiculo_id: int | None = Field(default=None, gt=0)
     fecha_ingreso: date | None = None
@@ -26,7 +42,21 @@ class OrdenTrabajoUpdate(BaseModel):
 
 
 class OrdenTrabajoResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "id": 1,
+                    "vehiculo_id": 1,
+                    "fecha_ingreso": "2026-11-29",
+                    "descripcion_problema": "Revisar los frenos delanteros",
+                    "estado": "pendiente",
+                    "kilometraje_ingreso": 28000,
+                }
+            ]
+        },
+        from_attributes=True,
+    )
 
     id: int
     vehiculo_id: int
