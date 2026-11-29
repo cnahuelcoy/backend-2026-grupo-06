@@ -294,7 +294,11 @@ def main() -> int:
         return 0
     except (EsquemaPendiente, ErrorSeeder, SQLAlchemyError, ValueError) as exc:
         # Nunca publicar URL de conexión ni SQL con credenciales.
-        detalle = str(exc) if isinstance(exc, (ErrorSeeder, EsquemaPendiente)) else type(exc).__name__
+        detalle = (
+            str(exc)
+            if isinstance(exc, (ErrorSeeder, EsquemaPendiente))
+            else type(exc).__name__
+        )
         print(
             f"ERROR: carga no completada ({detalle}). Transacción revertida.",
             file=sys.stderr,
