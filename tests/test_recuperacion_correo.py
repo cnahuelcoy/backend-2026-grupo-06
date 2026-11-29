@@ -23,6 +23,7 @@ class RecuperacionPorCorreo(unittest.TestCase):
         with patch.dict(
             os.environ,
             {
+                "RESET_PUBLIC_URL": "http://localhost:8000",
                 "RESET_SMTP_HOST": "127.0.0.1",
                 "RESET_SMTP_TLS": "false",
                 "RESET_JWT_SECRET": secrets.token_urlsafe(48),
@@ -58,7 +59,9 @@ class RecuperacionPorCorreo(unittest.TestCase):
         with urlopen(
             buzon + "/api/v1/message/" + recibidos[0]["ID"], timeout=4
         ) as respuesta:
-            token = json.load(respuesta)["Text"].strip().splitlines()[-1]
+            texto = json.load(respuesta)["Text"]
+            self.assertIn("http://localhost:8000/docs", texto)
+            token = texto.strip().splitlines()[-1]
         self.assertEqual(post("recuperacion", {"email": email}), desconocida)
         nueva = {"token": token, "password": secrets.token_urlsafe(24)}
         self.assertEqual(post("restablecer", dict(nueva, password="corta"))[0], 422)

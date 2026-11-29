@@ -4,6 +4,7 @@ import logging
 import os
 import smtplib
 import ssl
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import jwt
@@ -18,15 +19,30 @@ def configuracion_correo():
         raise RuntimeError(
             "Configure el correo y una clave exclusiva para recuperación"
         )
-    return clave, host
+    enlace = os.getenv("RESET_PUBLIC_URL", "http://localhost:8000").rstrip("/")
+    url = urlsplit(enlace)
+    local = url.hostname in {"localhost", "127.0.0.1", "::1"}
+    if (
+        not url.hostname
+        or url.username
+        or url.password
+        or url.query
+        or url.fragment
+        or not (url.scheme == "https" or (local and url.scheme == "http"))
+    ):
+        raise RuntimeError("Configure la URL pública HTTPS de la API")
+    return clave, host, enlace + "/docs"
 
 
-def enviar_permiso(host, destino, token):
+def enviar_permiso(host, destino, token, enlace):
     mensaje = EmailMessage()
     mensaje["From"] = os.getenv("RESET_SMTP_FROM") or "taller@localhost"
     mensaje["To"] = destino
     mensaje["Subject"] = "Recuperación de acceso al taller"
-    mensaje.set_content(f"Usa este código en los próximos diez minutos:\n\n{token}")
+    mensaje.set_content(
+        f"Abre {enlace} y selecciona POST /auth/restablecer. "
+        f"Envía tu nueva contraseña y el siguiente código antes de diez minutos:\n\n{token}"
+    )
     with smtplib.SMTP(
         host, int(os.getenv("RESET_SMTP_PORT") or 587), timeout=8
     ) as smtp:
@@ -37,7 +53,7 @@ def enviar_permiso(host, destino, token):
         smtp.send_message(mensaje)
 
 
-def solicitar(email, clave, host):
+def solicitar(email, clave, host, enlace):
     ahora = datetime.now(timezone.utc)
     jti = str(uuid4())
     usuario_id = RecuperacionRepository().emitir(email, jti, ahora)
@@ -55,7 +71,7 @@ def solicitar(email, clave, host):
         algorithm="HS256",
     )
     try:
-        enviar_permiso(host, email, token)
+        enviar_permiso(host, email, token, enlace)
     except (OSError, smtplib.SMTPException):
         logging.getLogger(__name__).error(
             "Falló la entrega de un correo de recuperación"

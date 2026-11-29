@@ -65,6 +65,10 @@ distinta de `JWT_SECRET_KEY`. Configure `RESET_SMTP_HOST`, `RESET_SMTP_PORT`,
 `RESET_SMTP_PASSWORD`. El transporte utiliza STARTTLS de forma predeterminada.
 Aplique `alembic upgrade head` antes de iniciar la versión nueva.
 
+Configure `RESET_PUBLIC_URL` con la URL HTTPS del despliegue. En desarrollo
+el valor predeterminado es `http://localhost:8000`. El enlace del correo abre
+Swagger y el código se envía en el cuerpo de la solicitud.
+
 Un POST a `/auth/recuperacion` con el correo devuelve 202. Se emite como máximo
 un permiso por cuenta cada cinco minutos. El correo contiene un código válido
 durante diez minutos. Envíelo junto con la contraseña nueva a
