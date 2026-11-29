@@ -46,8 +46,13 @@ Con "ADMIN_PASSWORD" vacío no crea admin. "docker compose restart" no recarga
 los cambios de ".env"; hay que recrear el servicio. En Swagger, usar "/auth/login"
 y pegar el "access_token" en "Authorize" (HTTPBearer).
 
-"usuarios" es independiente de "clientes". "sesiones" conserva hash de refresh,
-familia, versión y fechas UTC. Refresh, logout, cookies, CSRF y recuperación
-siguen en sus propias tarjetas; todavía no hay esas rutas.
+"usuarios" es independiente de "clientes". El login devuelve también
+"refresh_token". Envía ese valor en el cuerpo JSON de POST "/auth/refresh"
+para obtener un nuevo par de tokens o en POST "/auth/logout" para cerrar la
+sesión. El refresh dura hasta siete días desde el login. La base guarda
+solo su hash y reutilizar un refresh consumido revoca toda su familia.
+El logout devuelve 204 y revoca la renovación. El access conserva su vencimiento.
+Este transporte JSON está destinado a Swagger y clientes de API. La integración
+de navegador con cookies, CORS y CSRF sigue en su propia tarjeta.
 
 Referencia: [ejemplo del profesor](https://github.com/DrSolonius/JWT_auth_backend/tree/feat/aprobacion-cuentas-admin).

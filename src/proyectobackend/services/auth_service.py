@@ -1,6 +1,13 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+from secrets import token_urlsafe
 
-from proyectobackend.domain.usuario import EmailUsuarioDuplicado, RolUsuario
+from proyectobackend.domain.usuario import (
+    EmailUsuarioDuplicado,
+    RolUsuario,
+    UsuarioNoDisponible,
+)
+from proyectobackend.repositories.sesion_repository import SesionRepository
 from proyectobackend.repositories.usuario_repository import UsuarioRepository
 from proyectobackend.schemas.autenticacion import UsuarioLogin, UsuarioRegistro
 from proyectobackend.security.jwt_service import JWTService
@@ -58,6 +65,9 @@ class AuthService:
         )
 
     def login(self, datos: UsuarioLogin) -> str:
+        return self.tokens.emitir_access(self._validar_login(datos))
+
+    def _validar_login(self, datos: UsuarioLogin):
         usuario = self.usuarios.buscar_por_email(datos.email)
         hash_esperado = usuario.password_hash if usuario else self.hasher.hash_ficticio
         valida = self.hasher.verificar(datos.password.get_secret_value(), hash_esperado)
@@ -71,4 +81,35 @@ class AuthService:
         )
         if actualizado is None:
             raise CredencialesInvalidas()
-        return self.tokens.emitir_access(actualizado)
+        return actualizado
+
+    def iniciar_sesion(self, datos: UsuarioLogin) -> tuple[str, str]:
+        usuario = self._validar_login(datos)
+        refresh = token_urlsafe(48)
+        try:
+            SesionRepository(self.usuarios.sesiones).crear(
+                usuario.id,
+                self._hash_refresh(refresh),
+                datetime.now(timezone.utc) + timedelta(days=7),
+                usuario.version_tokens,
+            )
+        except UsuarioNoDisponible:
+            raise CredencialesInvalidas() from None
+        return self.tokens.emitir_access(usuario), refresh
+
+    @staticmethod
+    def _hash_refresh(refresh: str) -> str:
+        return sha256(refresh.encode()).hexdigest()
+
+    def renovar(self, refresh: str) -> tuple[str, str]:
+        nuevo = token_urlsafe(48)
+        identidad = SesionRepository(self.usuarios.sesiones).rotar(
+            self._hash_refresh(refresh),
+            self._hash_refresh(nuevo),
+        )
+        if identidad is None:
+            raise CredencialesInvalidas()
+        return self.tokens.emitir_access_para(*identidad), nuevo
+
+    def cerrar_sesion(self, refresh: str) -> None:
+        SesionRepository(self.usuarios.sesiones).cerrar(self._hash_refresh(refresh))

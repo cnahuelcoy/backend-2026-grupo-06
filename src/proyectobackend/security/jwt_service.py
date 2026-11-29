@@ -16,12 +16,15 @@ class JWTService:
         self.configuracion = configuracion
 
     def emitir_access(self, usuario: Usuario) -> str:
+        return self.emitir_access_para(usuario.id, usuario.version_tokens)
+
+    def emitir_access_para(self, usuario_id: int, version_tokens: int) -> str:
         ahora = datetime.now(timezone.utc)
         return jwt.encode(
             {
-                "sub": str(usuario.id),
+                "sub": str(usuario_id),
                 "type": "access",
-                "ver": usuario.version_tokens,
+                "ver": version_tokens,
                 "iat": ahora,
                 "exp": ahora + timedelta(minutes=self.configuracion.minutos_access),
             },
