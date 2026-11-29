@@ -16,7 +16,9 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from sqlalchemy.engine import make_url
 
 from proyectobackend.database.base import Base
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
+from proyectobackend.main import application_error_handler
 from proyectobackend.models.cliente import ClienteModel
 from proyectobackend.models.orden_trabajo import OrdenTrabajoModel
 from proyectobackend.models.vehiculo import VehiculoModel
@@ -103,6 +105,7 @@ class TestConcurrenciaOrdenes(unittest.IsolatedAsyncioTestCase):
         self.repo = OrdenTrabajoRepository()
         self.service = OrdenTrabajoService(self.repo, Mock())
         self.app = FastAPI()
+        self.app.add_exception_handler(ErrorAplicacion, application_error_handler)
         self.app.include_router(router)
         self.app.dependency_overrides[get_orden_trabajo_service] = lambda: self.service
 
