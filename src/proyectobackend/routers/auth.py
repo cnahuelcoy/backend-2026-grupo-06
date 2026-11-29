@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from secrets import compare_digest, token_urlsafe
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from proyectobackend.domain.usuario import EmailUsuarioDuplicado, Usuario
 from proyectobackend.routers.auth_dependencies import (
@@ -6,19 +8,87 @@ from proyectobackend.routers.auth_dependencies import (
     get_usuario_actual,
 )
 from proyectobackend.schemas.autenticacion import (
-    RefreshRequest,
     TokenResponse,
     UsuarioLogin,
     UsuarioRegistro,
     UsuarioResponse,
 )
 from proyectobackend.schemas.error import ErrorResponse
+from proyectobackend.security.http_config import ConfiguracionHTTP
 from proyectobackend.services.auth_service import AuthService, CredencialesInvalidas
 
 
 router = APIRouter(
     prefix="/auth", tags=["Autenticación"], responses={422: {"model": ErrorResponse}}
 )
+
+
+def _csrf_error(code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail={"code": code, "message": message, "details": []},
+    )
+
+
+def _validar_origen_y_csrf(request: Request, config: ConfiguracionHTTP) -> str:
+    origin = request.headers.get("origin")
+    if origin is None or origin not in config.origenes_permitidos:
+        raise _csrf_error("INVALID_ORIGIN", "Origen no permitido")
+
+    csrf_cookie = request.cookies.get(config.cookie_csrf_nombre)
+    csrf_header = request.headers.get("X-CSRF-Token")
+    if (
+        not csrf_cookie
+        or not csrf_header
+        or not compare_digest(csrf_cookie, csrf_header)
+    ):
+        raise _csrf_error("CSRF_VALIDATION_FAILED", "Solicitud no autorizada")
+
+    return csrf_cookie
+
+
+def _establecer_cookies(response: Response, refresh: str, config: ConfiguracionHTTP):
+    common = {
+        "max_age": config.cookie_max_age,
+        "path": config.cookie_path,
+        "secure": config.cookie_refresh_segura,
+        "samesite": config.cookie_samesite,
+    }
+    response.set_cookie(
+        config.cookie_refresh_nombre,
+        refresh,
+        httponly=True,
+        **common,
+    )
+    response.set_cookie(
+        config.cookie_csrf_nombre,
+        token_urlsafe(32),
+        httponly=False,
+        **common,
+    )
+
+
+def _borrar_cookies(response: Response, config: ConfiguracionHTTP):
+    common = {
+        "path": config.cookie_path,
+        "secure": config.cookie_refresh_segura,
+        "samesite": config.cookie_samesite,
+    }
+    response.delete_cookie(
+        config.cookie_refresh_nombre,
+        httponly=True,
+        **common,
+    )
+    response.delete_cookie(
+        config.cookie_csrf_nombre,
+        httponly=False,
+        **common,
+    )
+
+
+def _no_almacenar(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
 
 
 @router.post(
@@ -67,25 +137,38 @@ def login(
             },
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Pragma"] = "no-cache"
-    return TokenResponse(access_token=token, refresh_token=refresh)
+    config = ConfiguracionHTTP.desde_entorno()
+    _establecer_cookies(response, refresh, config)
+    _no_almacenar(response)
+    return TokenResponse(access_token=token)
 
 
 @router.post(
     "/refresh",
     response_model=TokenResponse,
     summary="Renovar sesión",
-    description="Canjea el refresh una sola vez. Reutilizarlo revoca su familia.",
+    description="Canjea la cookie HttpOnly de refresh una sola vez. Reutilizarla revoca su familia.",
     responses={401: {"model": ErrorResponse}},
 )
 def renovar(
-    datos: RefreshRequest,
+    request: Request,
     response: Response,
     servicio: AuthService = Depends(get_auth_service),
 ):
+    config = ConfiguracionHTTP.desde_entorno()
+    _validar_origen_y_csrf(request, config)
+    refresh = request.cookies.get(config.cookie_refresh_nombre)
+    if not refresh:
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "INVALID_REFRESH_TOKEN",
+                "message": "Acceso bloqueado",
+                "details": [],
+            },
+        )
     try:
-        access, refresh = servicio.renovar(datos.refresh_token.get_secret_value())
+        access, refresh = servicio.renovar(refresh)
     except CredencialesInvalidas:
         raise HTTPException(
             status_code=401,
@@ -95,20 +178,31 @@ def renovar(
                 "details": [],
             },
         ) from None
-    response.headers["Cache-Control"] = "no-store"
-    response.headers["Pragma"] = "no-cache"
-    return TokenResponse(access_token=access, refresh_token=refresh)
+    _establecer_cookies(response, refresh, config)
+    _no_almacenar(response)
+    return TokenResponse(access_token=access)
 
 
 @router.post(
     "/logout",
     status_code=204,
     summary="Cerrar sesión",
-    description="Revoca la familia del refresh. El access emitido conserva su vencimiento.",
+    description="Valida origen y CSRF, revoca la familia del refresh en cookie y la elimina. El access conserva su vencimiento.",
 )
-def cerrar(datos: RefreshRequest, servicio: AuthService = Depends(get_auth_service)):
-    servicio.cerrar_sesion(datos.refresh_token.get_secret_value())
-    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+def cerrar(
+    request: Request,
+    response: Response,
+    servicio: AuthService = Depends(get_auth_service),
+):
+    config = ConfiguracionHTTP.desde_entorno()
+    _validar_origen_y_csrf(request, config)
+    refresh = request.cookies.get(config.cookie_refresh_nombre)
+    if refresh:
+        servicio.cerrar_sesion(refresh)
+    _borrar_cookies(response, config)
+    _no_almacenar(response)
+    response.status_code = status.HTTP_204_NO_CONTENT
+    return response
 
 
 @router.get(

@@ -9,6 +9,9 @@ services:
       JWT_ACCESS_MINUTES: ${JWT_ACCESS_MINUTES:-15}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      API_ALLOWED_ORIGINS: ${API_ALLOWED_ORIGINS:-}
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-false}
+      REFRESH_COOKIE_SAMESITE: ${REFRESH_COOKIE_SAMESITE:-lax}
     depends_on:
       db:
         condition: service_healthy

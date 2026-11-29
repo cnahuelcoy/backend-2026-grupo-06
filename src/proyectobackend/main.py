@@ -4,10 +4,12 @@ import os
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
+from proyectobackend.security.http_config import ConfiguracionHTTP
 from proyectobackend.routers.auth import router as auth_router
 from proyectobackend.routers.auth_dependencies import (
     autorizar_negocio,
@@ -44,6 +46,14 @@ app = FastAPI(
     title="API Taller Mecánico",
     version="1.0.0",
     lifespan=lifespan,
+)
+http_config = ConfiguracionHTTP.desde_entorno()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(http_config.origenes_permitidos),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
 )
 
 
