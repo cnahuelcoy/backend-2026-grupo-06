@@ -10,12 +10,12 @@ from proyectobackend.database.session import DATABASE_URL
 from proyectobackend.models import (
     cliente,
     orden_trabajo,
+    recuperacion,
     reparacion,
     sesion,
     usuario,
     vehiculo,
 )
-
 # objeto de configuración de Alembic, lee los valores de alembic.ini
 config = context.config
 
