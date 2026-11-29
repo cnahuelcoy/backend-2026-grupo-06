@@ -2,7 +2,11 @@ from fastapi import APIRouter, Depends, Response, status
 from fastapi.responses import JSONResponse
 
 from proyectobackend.routers.dependencies import get_reparacion_service
-from proyectobackend.schemas.error import ErrorDetail, ErrorResponse
+from proyectobackend.schemas.error import (
+    ErrorDetail,
+    ErrorResponse,
+    respuesta_no_encontrada,
+)
 from proyectobackend.schemas.reparacion import (
     ReparacionCreate,
     ReparacionResponse,
@@ -129,7 +133,12 @@ def listar_reparaciones(
     status_code=status.HTTP_200_OK,
     summary="Obtener reparación por ID",
     description="Consulta una reparación existente por su identificador numérico.",
-    responses={404: ERROR_404_REPARACION, 422: ERROR_422},
+    responses={
+        404: respuesta_no_encontrada(
+            "REPAIR_NOT_FOUND", "No se encontró la reparación con ID 99"
+        ),
+        422: ERROR_422,
+    },
 )
 def obtener_reparacion(
     reparacion_id: int,
