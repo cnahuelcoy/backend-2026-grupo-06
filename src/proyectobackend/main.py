@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
+from proyectobackend.routers.recuperacion import router as recuperacion_router
 from proyectobackend.routers.auth import router as auth_router
 from proyectobackend.routers.auth_dependencies import (
     autorizar_negocio,
@@ -89,6 +90,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 
 app.include_router(auth_router)
+app.include_router(recuperacion_router)
 for router in (
     clientes_router,
     vehiculos_router,
