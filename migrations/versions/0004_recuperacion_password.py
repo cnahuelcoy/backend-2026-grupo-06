@@ -1,4 +1,3 @@
-
 """Persistencia de tokens de recuperación de contraseña."""
 
 from alembic import op

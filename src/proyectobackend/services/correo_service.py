@@ -1,4 +1,3 @@
-
 import os
 import smtplib
 import ssl
@@ -6,10 +5,7 @@ from email.message import EmailMessage
 
 
 class CorreoService:
-
-    def enviar_recuperacion(
-        self, destinatario: str, token: str
-    ) -> None:
+    def enviar_recuperacion(self, destinatario: str, token: str) -> None:
 
         host = os.getenv("SMTP_HOST")
         puerto = int(os.getenv("SMTP_PORT", "587"))

@@ -1,4 +1,3 @@
-
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select, update
@@ -10,7 +9,6 @@ from proyectobackend.models.sesion import SesionModel
 
 
 class RecuperacionRepository:
-
     def __init__(self, sesiones=None):
         self.sesiones = sesiones if sesiones is not None else SessionLocal
 
@@ -22,9 +20,7 @@ class RecuperacionRepository:
                     UsuarioModel.id == usuario_id,
                     UsuarioModel.activo.is_(True),
                 )
-                .values(
-                    version_tokens=UsuarioModel.version_tokens
-                )
+                .values(version_tokens=UsuarioModel.version_tokens)
                 .returning(UsuarioModel)
             )
 
@@ -52,12 +48,9 @@ class RecuperacionRepository:
     ) -> bool:
 
         with self.sesiones.begin() as session:
-
             usuario_id = (
                 select(RecuperacionModel.usuario_id)
-                .where(
-                    RecuperacionModel.token_hash == token_hash
-                )
+                .where(RecuperacionModel.token_hash == token_hash)
                 .scalar_subquery()
             )
 
@@ -67,9 +60,7 @@ class RecuperacionRepository:
                     UsuarioModel.id == usuario_id,
                     UsuarioModel.activo.is_(True),
                 )
-                .values(
-                    version_tokens=UsuarioModel.version_tokens
-                )
+                .values(version_tokens=UsuarioModel.version_tokens)
                 .returning(UsuarioModel)
             )
 
@@ -86,8 +77,7 @@ class RecuperacionRepository:
                     RecuperacionModel.consumida_en.is_(None),
                     RecuperacionModel.expira_en > ahora,
                     RecuperacionModel.creada_en <= ahora,
-                    RecuperacionModel.version_tokens
-                    == usuario.version_tokens,
+                    RecuperacionModel.version_tokens == usuario.version_tokens,
                 )
                 .values(consumida_en=ahora)
             )

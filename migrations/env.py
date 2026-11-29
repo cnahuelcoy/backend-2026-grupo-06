@@ -16,6 +16,7 @@ from proyectobackend.models import (
     usuario,
     vehiculo,
 )
+
 # objeto de configuración de Alembic, lee los valores de alembic.ini
 config = context.config
 

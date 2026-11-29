@@ -221,7 +221,6 @@ check.assertTrue(usuario.password_hash.startswith("$argon2id$"))
             self.solicitar("GET", "/auth/me", token=identidad["access_token"]), usuario
         )
 
-
     def test_recuperacion_password_de_un_solo_uso(self):
         usuario = self.registrar()
         identidad = self.login()

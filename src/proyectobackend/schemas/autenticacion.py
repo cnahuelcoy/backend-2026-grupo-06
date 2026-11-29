@@ -45,7 +45,6 @@ class RefreshRequest(BaseModel):
     refresh_token: SecretStr = Field(min_length=1, max_length=256)
 
 
-
 class RecuperacionRequest(IdentificadorUsuario):
     pass
 
@@ -67,4 +66,3 @@ class RestablecimientoRequest(BaseModel):
 
 class RecuperacionResponse(BaseModel):
     mensaje: str
-

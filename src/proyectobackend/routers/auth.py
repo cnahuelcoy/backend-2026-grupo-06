@@ -147,9 +147,7 @@ def solicitar_recuperacion(
 
     if token is not None:
         try:
-            CorreoService().enviar_recuperacion(
-                datos.email, token
-            )
+            CorreoService().enviar_recuperacion(datos.email, token)
         except Exception:
             logging.getLogger(__name__).warning(
                 "No se pudo enviar el correo de recuperación"
@@ -157,8 +155,7 @@ def solicitar_recuperacion(
 
     return RecuperacionResponse(
         mensaje=(
-            "Si la cuenta existe, recibirás instrucciones "
-            "para recuperar tu contraseña."
+            "Si la cuenta existe, recibirás instrucciones para recuperar tu contraseña."
         )
     )
 
