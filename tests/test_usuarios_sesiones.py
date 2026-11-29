@@ -205,6 +205,39 @@ class TestUsuariosSesiones(BaseUsuariosSesiones):
             resultados = list(ejecutor.map(lambda _: consumir(), range(2)))
         self.assertEqual(sorted(resultados), [False, True])
 
+    def test_rotaciones_simultaneas_revocan_solo_la_familia_reutilizada(self):
+        original = self.crear_sesion()
+        independiente = self.crear_sesion("d")
+        barrera = Barrier(2)
+
+        def rotar(sufijo):
+            barrera.wait(timeout=5)
+            return self.sesiones.rotar(original.refresh_hash, sufijo * 64)
+
+        with ThreadPoolExecutor(max_workers=2) as ejecutor:
+            resultados = list(ejecutor.map(rotar, ("b", "c")))
+        self.assertCountEqual(
+            resultados, [None, (self.usuario.id, self.usuario.version_tokens)]
+        )
+        sucesores = [self.sesiones.buscar_por_hash(s * 64) for s in ("b", "c")]
+        (sucesor,) = [s for s in sucesores if s is not None]
+        self.assertEqual(sucesor.familia_id, original.familia_id)
+        self.assertIsNotNone(sucesor.revocada_en)
+        self.assertIsNotNone(self.sesiones.rotar(independiente.refresh_hash, "e" * 64))
+
+    def test_rotar_refresh_expirado_no_crea_sucesor(self):
+        sesion = self.crear_sesion()
+        ayer = datetime.now(timezone.utc) - timedelta(days=1)
+        with self.factory.begin() as db:
+            registro = db.get(SesionModel, sesion.id)
+            registro.creada_en = ayer - timedelta(days=1)
+            registro.expira_en = ayer
+        self.assertIsNone(self.sesiones.rotar(sesion.refresh_hash, "b" * 64))
+        self.assertIsNone(self.sesiones.buscar_por_hash("b" * 64))
+        self.assertIsNone(
+            self.sesiones.buscar_por_hash(sesion.refresh_hash).consumida_en
+        )
+
     def test_revocar_familia_no_afecta_otras_sesiones(self):
         primera = self.crear_sesion()
         otra = self.crear_sesion("b")

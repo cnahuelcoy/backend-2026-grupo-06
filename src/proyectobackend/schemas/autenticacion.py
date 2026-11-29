@@ -18,10 +18,24 @@ class IdentificadorUsuario(BaseModel):
 
 
 class UsuarioRegistro(IdentificadorUsuario):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"email": "ana@example.com", "password": "Solo-para-demo-2026"}
+            ]
+        }
+    )
     password: SecretStr = Field(min_length=12, max_length=128, exclude=True)
 
 
 class UsuarioLogin(IdentificadorUsuario):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {"email": "ana@example.com", "password": "Solo-para-demo-2026"}
+            ]
+        }
+    )
     password: SecretStr = Field(min_length=1, max_length=128, exclude=True)
 
 
@@ -35,5 +49,25 @@ class UsuarioResponse(BaseModel):
 
 
 class TokenResponse(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "examples": [
+                {
+                    "access_token": "<access_token>",
+                    "refresh_token": "<refresh_token>",
+                    "token_type": "bearer",
+                }
+            ]
+        }
+    )
     access_token: str = Field(repr=False)
     token_type: str = "bearer"
+    refresh_token: str | None = Field(default=None, repr=False)
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"refresh_token": "<refresh_token>"}]},
+        extra="forbid",
+    )
+    refresh_token: SecretStr = Field(min_length=1, max_length=256)

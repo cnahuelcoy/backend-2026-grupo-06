@@ -8,6 +8,7 @@ from proyectobackend.routers.auth_dependencies import (
     get_usuario_actual,
 )
 from proyectobackend.schemas.autenticacion import (
+    RefreshRequest,
     TokenResponse,
     UsuarioLogin,
     UsuarioRegistro,
@@ -23,6 +24,20 @@ router = APIRouter(
 )
 
 
+def _usar_transporte_cookie(request: Request) -> bool:
+    transporte = request.headers.get("X-Session-Transport", "json").lower()
+    if transporte not in {"json", "cookie"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "code": "INVALID_SESSION_TRANSPORT",
+                "message": "Transporte de sesión no válido",
+                "details": [],
+            },
+        )
+    return transporte == "cookie"
+
+
 def _csrf_error(code: str, message: str) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
@@ -30,10 +45,15 @@ def _csrf_error(code: str, message: str) -> HTTPException:
     )
 
 
-def _validar_origen_y_csrf(request: Request, config: ConfiguracionHTTP) -> str:
+def _validar_origen(request: Request, config: ConfiguracionHTTP) -> str:
     origin = request.headers.get("origin")
     if origin is None or origin not in config.origenes_permitidos:
         raise _csrf_error("INVALID_ORIGIN", "Origen no permitido")
+    return origin
+
+
+def _validar_origen_y_csrf(request: Request, config: ConfiguracionHTTP) -> str:
+    _validar_origen(request, config)
 
     csrf_cookie = request.cookies.get(config.cookie_csrf_nombre)
     csrf_header = request.headers.get("X-CSRF-Token")
@@ -116,12 +136,14 @@ def registro(datos: UsuarioRegistro, servicio: AuthService = Depends(get_auth_se
 @router.post(
     "/login",
     response_model=TokenResponse,
+    response_model_exclude_none=True,
     summary="Iniciar sesión",
     description="Valida credenciales y emite un access JWT de corta duración. Cinco fallos bloquean el acceso durante 15 minutos; el error es genérico.",
     responses={401: {"model": ErrorResponse}},
 )
 def login(
     datos: UsuarioLogin,
+    request: Request,
     response: Response,
     servicio: AuthService = Depends(get_auth_service),
 ):
@@ -137,15 +159,19 @@ def login(
             },
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
-    config = ConfiguracionHTTP.desde_entorno()
-    _establecer_cookies(response, refresh, config)
     _no_almacenar(response)
-    return TokenResponse(access_token=token)
+    if _usar_transporte_cookie(request):
+        config = ConfiguracionHTTP.desde_entorno()
+        _validar_origen(request, config)
+        _establecer_cookies(response, refresh, config)
+        return TokenResponse(access_token=token)
+    return TokenResponse(access_token=token, refresh_token=refresh)
 
 
 @router.post(
     "/refresh",
     response_model=TokenResponse,
+    response_model_exclude_none=True,
     summary="Renovar sesión",
     description="Canjea la cookie HttpOnly de refresh una sola vez. Reutilizarla revoca su familia.",
     responses={401: {"model": ErrorResponse}},
@@ -154,16 +180,31 @@ def renovar(
     request: Request,
     response: Response,
     servicio: AuthService = Depends(get_auth_service),
+    datos: RefreshRequest | None = None,
 ):
-    config = ConfiguracionHTTP.desde_entorno()
-    _validar_origen_y_csrf(request, config)
-    refresh = request.cookies.get(config.cookie_refresh_nombre)
+    usar_cookie = _usar_transporte_cookie(request)
+    if usar_cookie:
+        config = ConfiguracionHTTP.desde_entorno()
+        _validar_origen_y_csrf(request, config)
+        refresh = request.cookies.get(config.cookie_refresh_nombre)
+    else:
+        refresh = datos.refresh_token.get_secret_value() if datos else None
     if not refresh:
         raise HTTPException(
-            status_code=401,
+            status_code=(
+                status.HTTP_401_UNAUTHORIZED
+                if usar_cookie
+                else status.HTTP_422_UNPROCESSABLE_ENTITY
+            ),
             detail={
-                "code": "INVALID_REFRESH_TOKEN",
-                "message": "Acceso bloqueado",
+                "code": (
+                    "INVALID_REFRESH_TOKEN" if usar_cookie else "VALIDATION_ERROR"
+                ),
+                "message": (
+                    "Acceso bloqueado"
+                    if usar_cookie
+                    else "Los datos de la solicitud no son válidos"
+                ),
                 "details": [],
             },
         )
@@ -178,9 +219,11 @@ def renovar(
                 "details": [],
             },
         ) from None
-    _establecer_cookies(response, refresh, config)
     _no_almacenar(response)
-    return TokenResponse(access_token=access)
+    if usar_cookie:
+        _establecer_cookies(response, refresh, config)
+        return TokenResponse(access_token=access)
+    return TokenResponse(access_token=access, refresh_token=refresh)
 
 
 @router.post(
@@ -193,13 +236,27 @@ def cerrar(
     request: Request,
     response: Response,
     servicio: AuthService = Depends(get_auth_service),
+    datos: RefreshRequest | None = None,
 ):
-    config = ConfiguracionHTTP.desde_entorno()
-    _validar_origen_y_csrf(request, config)
-    refresh = request.cookies.get(config.cookie_refresh_nombre)
-    if refresh:
-        servicio.cerrar_sesion(refresh)
-    _borrar_cookies(response, config)
+    usar_cookie = _usar_transporte_cookie(request)
+    if usar_cookie:
+        config = ConfiguracionHTTP.desde_entorno()
+        _validar_origen_y_csrf(request, config)
+        refresh = request.cookies.get(config.cookie_refresh_nombre)
+        if refresh:
+            servicio.cerrar_sesion(refresh)
+        _borrar_cookies(response, config)
+    elif datos:
+        servicio.cerrar_sesion(datos.refresh_token.get_secret_value())
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "code": "VALIDATION_ERROR",
+                "message": "Los datos de la solicitud no son válidos",
+                "details": [],
+            },
+        )
     _no_almacenar(response)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response

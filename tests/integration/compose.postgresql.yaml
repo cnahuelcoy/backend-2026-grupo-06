@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: integracion
+      POSTGRES_PASSWORD: clave_solo_pruebas
+      POSTGRES_DB: taller_integracion
+    volumes:
+      - datos_prueba:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U integracion -d taller_integracion
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1::8025"
+
+  backend:
+    build:
+      context: ../..
+    environment:
+      DATABASE_URL: postgresql+psycopg://integracion:clave_solo_pruebas@db:5432/taller_integracion
+      JWT_SECRET_KEY: ${INTEGRACION_JWT_SECRET:?Usar ejecutar_postgresql.py}
+      JWT_ACCESS_MINUTES: "15"
+      ADMIN_EMAIL: ""
+      ADMIN_PASSWORD: ""
+      RESET_JWT_SECRET: ${INTEGRACION_RESET_SECRET:?Usar ejecutar_postgresql.py}
+      RESET_SMTP_HOST: mailpit
+      RESET_SMTP_PORT: "1025"
+      RESET_SMTP_TLS: "false"
+      RESET_PUBLIC_URL: "http://localhost:8000"
+    ports:
+      - "127.0.0.1::8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+volumes:
+ datos_prueba:

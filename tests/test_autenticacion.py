@@ -145,12 +145,21 @@ class TestAutenticacionHTTP(unittest.TestCase):
         return {
             "Origin": "http://localhost:3000",
             "X-CSRF-Token": csrf,
+            "X-Session-Transport": "cookie",
             "Cookie": f"refresh_token={refresh}; csrf_token={csrf}",
         }
 
     def test_refresh_rotativo_y_reutilizacion_revoca_familia(self):
         self.registrar()
-        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        estado, tokens = self.api.solicitar(
+            "POST",
+            "/auth/login",
+            self.datos,
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-Session-Transport": "cookie",
+            },
+        )
         self.assertEqual(estado, 200)
         self.assertEqual(set(tokens), {"access_token", "token_type"})
         refresh_anterior = self.api.cookies["refresh_token"]
@@ -193,7 +202,15 @@ class TestAutenticacionHTTP(unittest.TestCase):
 
     def test_logout_idempotente_revoca_refresh_y_conserva_access(self):
         self.registrar()
-        estado, tokens = self.api.solicitar("POST", "/auth/login", self.datos)
+        estado, tokens = self.api.solicitar(
+            "POST",
+            "/auth/login",
+            self.datos,
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-Session-Transport": "cookie",
+            },
+        )
         self.assertEqual(estado, 200)
         self.assertEqual(set(tokens), {"access_token", "token_type"})
         refresh = self.api.cookies["refresh_token"]

@@ -1,6 +1,8 @@
 """Carga reproducible de datos iniciales del taller mecánico.
 
 Desde la raíz del proyecto: uv run python scripts/seed_db.py
+Para las 25 semillas por entidad acordadas por el equipo, añade --ampliada.
+Sin esa opción se conservan las dos semillas básicas por entidad.
 """
 
 import argparse
@@ -11,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from proyectobackend.database.init_db import init_db
+from proyectobackend.database.init_db import EsquemaPendiente, init_db
 from proyectobackend.database.session import SessionLocal
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
 from proyectobackend.domain.reparacion import TipoReparacion
@@ -83,6 +85,47 @@ REPARACIONES = (
 )
 
 
+def datos_semillas(*, ampliada: bool = False):
+    """Conserva las semillas básicas y añade 23 cadenas ficticias opcionales."""
+    yield from zip(CLIENTES, VEHICULOS, ORDENES, REPARACIONES, strict=True)
+    if not ampliada:
+        return
+    # Identificadores estables: repetir la carga reutiliza las mismas cadenas.
+    for numero in range(3, 26):
+        yield (
+            dict(
+                nombre=f"Cliente ficticio {numero:02d}",
+                apellido="Demostración",
+                telefono=f"+5690000{numero:04d}",
+                email=f"seed.cliente{numero:02d}@example.com",
+                direccion=f"Calle ficticia del taller {numero}",
+            ),
+            dict(
+                patente=f"SD{numero:04d}",
+                marca="Toyota",
+                modelo="Yaris",
+                anio=2020,
+                kilometraje=numero * 1000,
+            ),
+            dict(
+                fecha_ingreso=date(2025, 10, numero),
+                descripcion_problema=(
+                    f"SEED_P5_OT_{numero:02d} | Mantención de vehículo ficticio"
+                ),
+                kilometraje_ingreso=numero * 1000,
+                estado=EstadoOrdenTrabajo.FINALIZADA,
+            ),
+            dict(
+                descripcion=(
+                    f"SEED_P5_REP_{numero:02d} | Mantención de ejemplo ficticio"
+                ),
+                tipo=TipoReparacion.MANTENCION,
+                costo=float(20000 + numero * 1000),
+                fecha=date(2025, 10, numero + 1),
+            ),
+        )
+
+
 def buscar_unico(session: Session, modelo: type, criterio, etiqueta: str):
     encontrados = session.scalars(select(modelo).where(criterio).limit(2)).all()
     if len(encontrados) > 1:
@@ -114,12 +157,14 @@ def obtener_o_crear(
     return nuevo, True
 
 
-def cargar_semillas() -> dict[str, int]:
+def cargar_semillas(*, ampliada: bool = False) -> dict[str, int]:
     creados = {"clientes": 0, "vehiculos": 0, "ordenes_trabajo": 0, "reparaciones": 0}
     # Una sola transacción: commit al terminar, rollback ante cualquier excepción.
     with SessionLocal.begin() as session:
-        for indice in range(2):
-            datos_cliente = ClienteCreate.model_validate(CLIENTES[indice]).model_dump()
+        for cliente_base, vehiculo_base, orden_base, reparacion_base in datos_semillas(
+            ampliada=ampliada
+        ):
+            datos_cliente = ClienteCreate.model_validate(cliente_base).model_dump()
             cliente, nuevo = obtener_o_crear(
                 session,
                 ClienteModel,
@@ -131,7 +176,7 @@ def cargar_semillas() -> dict[str, int]:
 
             datos_vehiculo = VehiculoCreate.model_validate(
                 {
-                    **VEHICULOS[indice],
+                    **vehiculo_base,
                     "cliente_id": cliente.id,
                 }
             ).model_dump()
@@ -147,7 +192,7 @@ def cargar_semillas() -> dict[str, int]:
 
             datos_orden = OrdenTrabajoCreate.model_validate(
                 {
-                    **ORDENES[indice],
+                    **orden_base,
                     "vehiculo_id": vehiculo.id,
                 }
             ).model_dump()
@@ -164,7 +209,7 @@ def cargar_semillas() -> dict[str, int]:
 
             datos_reparacion = ReparacionCreate.model_validate(
                 {
-                    **REPARACIONES[indice],
+                    **reparacion_base,
                     "orden_trabajo_id": orden.id,
                 }
             ).model_dump()
@@ -182,14 +227,16 @@ def cargar_semillas() -> dict[str, int]:
     return creados
 
 
-def verificar() -> None:
-    """Consulta en sesión nueva los ocho datos y sus FK, sin escribir registros."""
+def verificar(*, ampliada: bool = False) -> None:
+    """Consulta las semillas seleccionadas y sus FK, sin escribir registros."""
     with SessionLocal() as session:
-        for i in range(2):
+        for i, (cliente_base, vehiculo_base, orden_base, reparacion_base) in enumerate(
+            datos_semillas(ampliada=ampliada)
+        ):
             cliente = buscar_unico(
                 session,
                 ClienteModel,
-                func.lower(ClienteModel.email) == CLIENTES[i]["email"].lower(),
+                func.lower(ClienteModel.email) == cliente_base["email"].lower(),
                 "cliente",
             )
             if cliente is None:
@@ -197,7 +244,7 @@ def verificar() -> None:
             vehiculo = buscar_unico(
                 session,
                 VehiculoModel,
-                func.upper(VehiculoModel.patente) == VEHICULOS[i]["patente"].upper(),
+                func.upper(VehiculoModel.patente) == vehiculo_base["patente"].upper(),
                 "vehiculo",
             )
             if vehiculo is None or vehiculo.cliente_id != cliente.id:
@@ -206,7 +253,7 @@ def verificar() -> None:
                 session,
                 OrdenTrabajoModel,
                 OrdenTrabajoModel.descripcion_problema
-                == ORDENES[i]["descripcion_problema"],
+                == orden_base["descripcion_problema"],
                 "orden",
             )
             if orden is None or orden.vehiculo_id != vehiculo.id:
@@ -214,7 +261,7 @@ def verificar() -> None:
             reparacion = buscar_unico(
                 session,
                 ReparacionModel,
-                ReparacionModel.descripcion == REPARACIONES[i]["descripcion"],
+                ReparacionModel.descripcion == reparacion_base["descripcion"],
                 "reparacion",
             )
             if reparacion is None or reparacion.orden_trabajo_id != orden.id:
@@ -224,7 +271,8 @@ def verificar() -> None:
                 f"-> orden={orden.id} -> reparación={reparacion.id}"
             )
     print(
-        "VERIFICACIÓN EXITOSA: 2 registros iniciales por entidad y relaciones correctas."
+        f"VERIFICACIÓN EXITOSA: {25 if ampliada else 2} registros iniciales "
+        "por entidad y relaciones correctas."
     )
 
 
@@ -271,6 +319,11 @@ def comprobar_rollback() -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--ampliada",
+        action="store_true",
+        help="Carga o verifica 25 semillas por entidad, incluidas las dos básicas.",
+    )
     opciones = parser.add_mutually_exclusive_group()
     opciones.add_argument(
         "--verificar", action="store_true", help="Solo comprueba datos y relaciones."
@@ -286,15 +339,19 @@ def main() -> int:
         if args.probar_rollback:
             comprobar_rollback()
         elif args.verificar:
-            verificar()
+            verificar(ampliada=args.ampliada)
         else:
-            creados = cargar_semillas()
+            creados = cargar_semillas(ampliada=args.ampliada)
             print("Nuevos registros por entidad:", creados)
-            verificar()
+            verificar(ampliada=args.ampliada)
         return 0
-    except (ErrorSeeder, SQLAlchemyError, ValueError) as exc:
+    except (EsquemaPendiente, ErrorSeeder, SQLAlchemyError, ValueError) as exc:
         # Nunca publicar URL de conexión ni SQL con credenciales.
-        detalle = str(exc) if isinstance(exc, ErrorSeeder) else type(exc).__name__
+        detalle = (
+            str(exc)
+            if isinstance(exc, (ErrorSeeder, EsquemaPendiente))
+            else type(exc).__name__
+        )
         print(
             f"ERROR: carga no completada ({detalle}). Transacción revertida.",
             file=sys.stderr,

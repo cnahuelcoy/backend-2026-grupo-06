@@ -77,10 +77,24 @@ Conviene revisar el archivo generado en `migrations/versions/` antes de aplicarl
 
 ## Observaciones
 
-- `main.py` sigue llamando a `create_all()` al iniciar. Si la base ya está
-  migrada no hace nada, pero si se levanta la API antes de migrar, crea las
-  tablas sin registrar la migración. Revisar el esquema y su historial antes
-  de decidir si corresponde usar `stamp`; no aplicarlo a ciegas.
-- En SQLite las claves foráneas solo se validan si la conexión activa
-  `PRAGMA foreign_keys=ON`, y `session.py` no lo hace. Las relaciones se
-  validan en los services.
+- En PostgreSQL la API y las semillas comparan el historial con las revisiones
+  del código al arrancar. Solo Alembic modifica el esquema.
+- Para una base heredada, haga un respaldo con pg_dump y compare una copia
+  contra una base vacía migrada a la revisión candidata (tablas, índices,
+  claves, restricciones y columnas). Si difieren, concilie el esquema en la
+  copia antes de considerar un stamp en la base original.
+
+## Verificar una instalación aislada
+
+Use un proyecto Compose independiente y puertos libres. Desde la raíz:
+
+```bash
+docker compose -p taller-qa up -d --wait db
+docker compose -p taller-qa run --rm backend uv run --no-sync alembic upgrade head
+docker compose -p taller-qa run --rm backend uv run --no-sync python scripts/seed_db.py
+docker compose -p taller-qa up -d backend
+docker compose -p taller-qa exec backend uv run --no-sync alembic current
+docker compose -p taller-qa exec backend uv run --no-sync alembic check
+docker compose -p taller-qa restart backend
+docker compose -p taller-qa exec backend uv run --no-sync python scripts/seed_db.py --verificar
+```

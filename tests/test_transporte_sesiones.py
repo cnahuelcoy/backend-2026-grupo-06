@@ -54,7 +54,15 @@ class TestTransporteSesionesHTTP(unittest.TestCase):
     def registrar_e_iniciar(self):
         estado, _ = self.api.solicitar("POST", "/auth/registro", self.datos)
         self.assertEqual(estado, 201)
-        estado, cuerpo = self.api.solicitar("POST", "/auth/login", self.datos)
+        estado, cuerpo = self.api.solicitar(
+            "POST",
+            "/auth/login",
+            self.datos,
+            headers={
+                "Origin": "http://localhost:3000",
+                "X-Session-Transport": "cookie",
+            },
+        )
         self.assertEqual(estado, 200)
         self.assertEqual(set(cuerpo), {"access_token", "token_type"})
         return cuerpo
@@ -67,6 +75,7 @@ class TestTransporteSesionesHTTP(unittest.TestCase):
         return {
             "Origin": origin,
             "X-CSRF-Token": csrf,
+            "X-Session-Transport": "cookie",
             "Cookie": f"refresh_token={refresh}; csrf_token={csrf}",
         }
 
@@ -169,7 +178,9 @@ class TestTransporteSesionesHTTP(unittest.TestCase):
             headers={
                 "Origin": "http://localhost:3000",
                 "Access-Control-Request-Method": "POST",
-                "Access-Control-Request-Headers": "content-type,x-csrf-token",
+                "Access-Control-Request-Headers": (
+                    "content-type,x-csrf-token,x-session-transport"
+                ),
             },
         )
         self.assertEqual(estado, 200)

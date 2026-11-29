@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
 from proyectobackend.security.http_config import ConfiguracionHTTP
+from proyectobackend.routers.recuperacion import router as recuperacion_router
 from proyectobackend.routers.auth import router as auth_router
 from proyectobackend.routers.auth_dependencies import (
     autorizar_negocio,
@@ -46,6 +47,16 @@ app = FastAPI(
     title="API Taller Mecánico",
     version="1.0.0",
     lifespan=lifespan,
+    description=(
+        "Registra un operador y usa el access_token de POST /auth/login en **Authorize**. "
+        "GET /auth/me y las operaciones del taller requieren Bearer. DELETE requiere administrador. "
+        "Para recorrer el taller, crea un cliente, usa su id como cliente_id del vehículo, "
+        "su id como vehiculo_id de la orden y el id de la orden como orden_trabajo_id "
+        "de la reparación. Los listados permiten recuperar esos identificadores. "
+        "El transporte JSON de sesiones usa refresh_token en el cuerpo. Para el transporte "
+        "de navegador, envía X-Session-Transport: cookie desde un origen permitido; "
+        "la renovación y el cierre requieren X-CSRF-Token."
+    ),
 )
 http_config = ConfiguracionHTTP.desde_entorno()
 app.add_middleware(
@@ -53,7 +64,12 @@ app.add_middleware(
     allow_origins=list(http_config.origenes_permitidos),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-CSRF-Token",
+        "X-Session-Transport",
+    ],
 )
 
 
@@ -99,6 +115,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 
 app.include_router(auth_router)
+app.include_router(recuperacion_router)
 for router in (
     clientes_router,
     vehiculos_router,
@@ -109,8 +126,10 @@ for router in (
         router,
         dependencies=[Depends(autorizar_negocio)],
         responses={
-            401: {"model": ErrorResponse},
-            403: {"model": ErrorResponse},
+            401: {
+                "model": ErrorResponse,
+                "description": "Bearer ausente, vencido o revocado.",
+            },
         },
     )
 
