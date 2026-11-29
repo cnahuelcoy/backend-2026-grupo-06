@@ -260,3 +260,31 @@ Las 16 pruebas de integración PostgreSQL fueron aprobadas sin fallos, errores n
 Se obtuvieron 139 pruebas aprobadas de 141 descubiertas, con dos omisiones opcionales y ningún fallo.
 
 Los cambios quedan disponibles para revisión del equipo, sin realizar el merge final ni desplegar en Kubero.
+
+
+## Informe de cobertura de CI
+
+Desde la raíz, ejecute `uv sync --locked` y `uv run python -m scripts.report_coverage`.
+El mismo comando que usa CI genera `coverage.xml` y `coverage-summary.md`.
+GitHub Actions muestra la tabla en el resumen de la ejecución y conserva ambos
+archivos en el artefacto **coverage**. La tabla informa pruebas aprobadas,
+fallos/errores, omisiones y porcentaje de líneas por nivel.
+
+* **Unit** ejercita reglas de autenticación con dependencias en memoria.
+* **E2E** recorre flujos completos del taller y de recuperación por correo.
+* **Integration** reúne las demás pruebas descubiertas: HTTP, bases de datos,
+  migraciones, dependencias y reinicios. Las nuevas clases entran en este grupo
+  por defecto. El programa usa una sola vez cada prueba de la suite de CI.
+
+Cada grupo usa archivos de cobertura temporales independientes. La configuración
+`patch = ["subprocess"]` instrumenta también los procesos Python locales de la
+API. El total cuenta la unión de líneas ejecutadas sobre `src/proyectobackend`;
+una línea cubierta por varios niveles cuenta una vez. No se omiten archivos
+de ese paquete. Tests, scripts operativos y revisiones de Alembic están fuera
+del denominador. Los procesos dentro de Docker se verifican funcionalmente;
+sus líneas internas no se atribuyen al proceso Python del host. La batería
+Compose independiente documentada arriba conserva su informe separado.
+
+El comando devuelve 1 si falla una prueba y 2 si la cobertura global queda
+por debajo del 85 %. En local, las pruebas que requieren servicios externos
+pueden aparecer como omitidas. CI configura PostgreSQL, Docker y Mailpit.
