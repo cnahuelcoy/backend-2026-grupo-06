@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from proyectobackend.database.init_db import init_db
+from proyectobackend.database.init_db import EsquemaPendiente, init_db
 from proyectobackend.database.session import SessionLocal
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
 from proyectobackend.domain.reparacion import TipoReparacion
@@ -292,9 +292,9 @@ def main() -> int:
             print("Nuevos registros por entidad:", creados)
             verificar()
         return 0
-    except (ErrorSeeder, SQLAlchemyError, ValueError) as exc:
+    except (EsquemaPendiente, ErrorSeeder, SQLAlchemyError, ValueError) as exc:
         # Nunca publicar URL de conexión ni SQL con credenciales.
-        detalle = str(exc) if isinstance(exc, ErrorSeeder) else type(exc).__name__
+        detalle = str(exc) if isinstance(exc, (ErrorSeeder, EsquemaPendiente)) else type(exc).__name__
         print(
             f"ERROR: carga no completada ({detalle}). Transacción revertida.",
             file=sys.stderr,
