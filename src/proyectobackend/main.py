@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.routers.auth import router as auth_router
 from proyectobackend.routers.auth_dependencies import (
     autorizar_negocio,
@@ -23,6 +24,42 @@ from proyectobackend.routers.orden_trabajo_routers import (
     router as orden_trabajo_router,
 )
 from proyectobackend.schemas.error import ErrorDetail, ErrorResponse
+
+
+HTTP_STATUS_BY_ERROR_CODE = {
+    "INVALID_REPAIR_DATE": status.HTTP_400_BAD_REQUEST,
+    "CLIENT_NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "VEHICLE_NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "WORK_ORDER_NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "REPAIR_NOT_FOUND": status.HTTP_404_NOT_FOUND,
+    "CLIENT_EMAIL_ALREADY_EXISTS": status.HTTP_409_CONFLICT,
+    "CLIENT_HAS_VEHICLES": status.HTTP_409_CONFLICT,
+    "VEHICLE_LICENSE_PLATE_ALREADY_EXISTS": status.HTTP_409_CONFLICT,
+    "VEHICLE_HAS_WORK_ORDERS": status.HTTP_409_CONFLICT,
+    "INVALID_WORK_ORDER_STATE": status.HTTP_409_CONFLICT,
+    "WORK_ORDER_CONCURRENT_UPDATE": status.HTTP_409_CONFLICT,
+    "USER_EMAIL_ALREADY_EXISTS": status.HTTP_409_CONFLICT,
+    "INVALID_CREDENTIALS": status.HTTP_401_UNAUTHORIZED,
+    "INVALID_ACCESS_TOKEN": status.HTTP_401_UNAUTHORIZED,
+    "INVALID_REFRESH_TOKEN": status.HTTP_401_UNAUTHORIZED,
+    "FORBIDDEN": status.HTTP_403_FORBIDDEN,
+}
+
+HTTP_ERROR_DEFAULTS = {
+    status.HTTP_400_BAD_REQUEST: ("BAD_REQUEST", "La solicitud no es válida"),
+    status.HTTP_401_UNAUTHORIZED: ("UNAUTHORIZED", "Acceso bloqueado"),
+    status.HTTP_403_FORBIDDEN: ("FORBIDDEN", "Acceso bloqueado"),
+    status.HTTP_404_NOT_FOUND: ("NOT_FOUND", "Recurso no encontrado"),
+    status.HTTP_405_METHOD_NOT_ALLOWED: (
+        "METHOD_NOT_ALLOWED",
+        "Método no permitido",
+    ),
+    status.HTTP_409_CONFLICT: ("CONFLICT", "Conflicto con datos existentes"),
+    status.HTTP_422_UNPROCESSABLE_CONTENT: (
+        "VALIDATION_ERROR",
+        "Los datos de la solicitud no son válidos",
+    ),
+}
 
 
 @asynccontextmanager
@@ -77,14 +114,40 @@ async def validation_exception_handler(
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    if isinstance(exc.detail, dict) and "code" in exc.detail:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={"error": exc.detail},
-            headers=exc.headers,
-        )
+    code, message = HTTP_ERROR_DEFAULTS.get(
+        exc.status_code, ("HTTP_ERROR", "No fue posible procesar la solicitud")
+    )
+    details = []
+
+    if isinstance(exc.detail, dict):
+        code = exc.detail.get("code", code)
+        message = exc.detail.get("message", message)
+        received = exc.detail.get("details", [])
+        if isinstance(received, list):
+            details = [
+                {key: detalle[key] for key in ("loc", "type", "msg") if key in detalle}
+                for detalle in received
+                if isinstance(detalle, dict)
+            ]
+
     return JSONResponse(
-        status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers
+        status_code=exc.status_code,
+        content=ErrorResponse(
+            error=ErrorDetail(code=code, message=message, details=details)
+        ).model_dump(),
+        headers=exc.headers,
+    )
+
+
+@app.exception_handler(ErrorAplicacion)
+async def application_error_handler(request: Request, exc: ErrorAplicacion):
+    status_code = HTTP_STATUS_BY_ERROR_CODE.get(exc.code, status.HTTP_400_BAD_REQUEST)
+    return JSONResponse(
+        status_code=status_code,
+        content=ErrorResponse(
+            error=ErrorDetail(code=exc.code, message=exc.message)
+        ).model_dump(),
+        headers=exc.headers,
     )
 
 

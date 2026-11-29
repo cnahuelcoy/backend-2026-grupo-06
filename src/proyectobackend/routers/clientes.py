@@ -1,16 +1,15 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
-from fastapi.responses import JSONResponse
-
 from proyectobackend.routers.dependencies import get_cliente_service
+from proyectobackend.domain.errores import ErrorAplicacion
 from proyectobackend.schemas.cliente import (
     ClienteCreate,
     ClienteListadoResponse,
     ClienteResponse,
     ClienteUpdate,
 )
-from proyectobackend.schemas.error import ErrorDetail, ErrorResponse
+from proyectobackend.schemas.error import ErrorResponse
 from proyectobackend.services.cliente_service import ClienteService
 
 
@@ -21,24 +20,6 @@ router = APIRouter(
         422: {"model": ErrorResponse},
     },
 )
-
-
-def crear_error(
-    status_code: int,
-    code: str,
-    message: str,
-) -> JSONResponse:
-    error = ErrorResponse(
-        error=ErrorDetail(
-            code=code,
-            message=message,
-        )
-    )
-
-    return JSONResponse(
-        status_code=status_code,
-        content=error.model_dump(),
-    )
 
 
 @router.post(
@@ -58,14 +39,7 @@ def crear_cliente(
     datos: ClienteCreate,
     service: ClienteService = Depends(get_cliente_service),
 ):
-    try:
-        return service.crear(datos)
-    except ValueError as error:
-        return crear_error(
-            status_code=status.HTTP_409_CONFLICT,
-            code="CLIENT_EMAIL_ALREADY_EXISTS",
-            message=str(error),
-        )
+    return service.crear(datos)
 
 
 @router.get(
@@ -122,10 +96,9 @@ def obtener_cliente(
     cliente = service.obtener_por_id(cliente_id)
 
     if cliente is None:
-        return crear_error(
-            status_code=status.HTTP_404_NOT_FOUND,
-            code="CLIENT_NOT_FOUND",
-            message="Cliente no encontrado",
+        raise ErrorAplicacion(
+            "CLIENT_NOT_FOUND",
+            "Cliente no encontrado",
         )
 
     return cliente
@@ -151,20 +124,12 @@ def actualizar_cliente(
     datos: ClienteUpdate,
     service: ClienteService = Depends(get_cliente_service),
 ):
-    try:
-        cliente = service.actualizar(cliente_id, datos)
-    except ValueError as error:
-        return crear_error(
-            status_code=status.HTTP_409_CONFLICT,
-            code="CLIENT_EMAIL_ALREADY_EXISTS",
-            message=str(error),
-        )
+    cliente = service.actualizar(cliente_id, datos)
 
     if cliente is None:
-        return crear_error(
-            status_code=status.HTTP_404_NOT_FOUND,
-            code="CLIENT_NOT_FOUND",
-            message="Cliente no encontrado",
+        raise ErrorAplicacion(
+            "CLIENT_NOT_FOUND",
+            "Cliente no encontrado",
         )
 
     return cliente
@@ -187,20 +152,12 @@ def eliminar_cliente(
     cliente_id: int,
     service: ClienteService = Depends(get_cliente_service),
 ):
-    try:
-        eliminado = service.eliminar(cliente_id)
-    except ValueError as error:
-        return crear_error(
-            status_code=status.HTTP_409_CONFLICT,
-            code="CLIENT_HAS_VEHICLES",
-            message=str(error),
-        )
+    eliminado = service.eliminar(cliente_id)
 
     if not eliminado:
-        return crear_error(
-            status_code=status.HTTP_404_NOT_FOUND,
-            code="CLIENT_NOT_FOUND",
-            message="Cliente no encontrado",
+        raise ErrorAplicacion(
+            "CLIENT_NOT_FOUND",
+            "Cliente no encontrado",
         )
 
     return Response(

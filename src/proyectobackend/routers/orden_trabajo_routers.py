@@ -1,11 +1,10 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import JSONResponse
 
 from proyectobackend.domain.orden_trabajo import EstadoOrdenTrabajo
 from proyectobackend.routers.dependencies import get_orden_trabajo_service
-from proyectobackend.schemas.error import ErrorDetail, ErrorResponse
+from proyectobackend.schemas.error import ErrorResponse
 from proyectobackend.schemas.orden_trabajo_schemas import (
     OrdenTrabajoCreate,
     OrdenTrabajoListadoResponse,
@@ -22,25 +21,6 @@ router = APIRouter(
         422: {"model": ErrorResponse},
     },
 )
-
-
-def _respuesta_error(
-    error: Exception,
-    status_code: int,
-) -> JSONResponse:
-    code, separador, message = str(error).partition(":")
-
-    respuesta = ErrorResponse(
-        error=ErrorDetail(
-            code=code if separador else "WORK_ORDER_ERROR",
-            message=message.strip() if separador else str(error),
-        )
-    )
-
-    return JSONResponse(
-        status_code=status_code,
-        content=respuesta.model_dump(),
-    )
 
 
 @router.post(
@@ -61,13 +41,7 @@ def crear_orden_trabajo(
     datos: OrdenTrabajoCreate,
     service: OrdenTrabajoService = Depends(get_orden_trabajo_service),
 ):
-    try:
-        return service.crear(datos)
-    except LookupError as error:
-        return _respuesta_error(
-            error,
-            status.HTTP_404_NOT_FOUND,
-        )
+    return service.crear(datos)
 
 
 @router.get(
@@ -86,13 +60,7 @@ def obtener_orden_trabajo(
     orden_id: int,
     service: OrdenTrabajoService = Depends(get_orden_trabajo_service),
 ):
-    try:
-        return service.obtener_por_id(orden_id)
-    except LookupError as error:
-        return _respuesta_error(
-            error,
-            status.HTTP_404_NOT_FOUND,
-        )
+    return service.obtener_por_id(orden_id)
 
 
 @router.get(
@@ -149,26 +117,4 @@ def actualizar_orden_trabajo(
     datos: OrdenTrabajoUpdate,
     service: OrdenTrabajoService = Depends(get_orden_trabajo_service),
 ):
-    try:
-        return service.actualizar(
-            orden_id,
-            datos,
-        )
-    except LookupError as error:
-        return _respuesta_error(
-            error,
-            status.HTTP_404_NOT_FOUND,
-        )
-    except ValueError as error:
-        code = str(error).partition(":")[0]
-
-        if code in {"INVALID_WORK_ORDER_STATE", "WORK_ORDER_CONCURRENT_UPDATE"}:
-            return _respuesta_error(
-                error,
-                status.HTTP_409_CONFLICT,
-            )
-
-        return _respuesta_error(
-            error,
-            status.HTTP_400_BAD_REQUEST,
-        )
+    return service.actualizar(orden_id, datos)
