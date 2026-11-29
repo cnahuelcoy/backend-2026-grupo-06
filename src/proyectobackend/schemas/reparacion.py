@@ -38,6 +38,7 @@ class ReparacionCreate(BaseModel):
     costo: float = Field(
         ...,
         ge=0,
+        allow_inf_nan=False,
         description="Costo de la reparación, debe ser mayor o igual a 0",
     )
     fecha: date = Field(
@@ -91,5 +92,6 @@ class ReparacionUpdate(BaseModel):
     costo: Optional[float] = Field(
         default=None,
         ge=0,
+        allow_inf_nan=False,
     )
     fecha: Optional[date] = None
