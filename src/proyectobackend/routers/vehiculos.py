@@ -157,6 +157,10 @@ def actualizar_vehiculo(
     "/{vehiculo_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
+        403: {
+            "model": ErrorResponse,
+            "description": "Se requiere una cuenta administradora.",
+        },
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
     },

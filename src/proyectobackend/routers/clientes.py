@@ -175,6 +175,10 @@ def actualizar_cliente(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Eliminar un cliente",
     responses={
+        403: {
+            "model": ErrorResponse,
+            "description": "Se requiere una cuenta administradora.",
+        },
         404: {"model": ErrorResponse},
         409: {"model": ErrorResponse},
     },

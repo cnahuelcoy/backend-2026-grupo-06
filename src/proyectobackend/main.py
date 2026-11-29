@@ -44,6 +44,14 @@ app = FastAPI(
     title="API Taller Mecánico",
     version="1.0.0",
     lifespan=lifespan,
+    description=(
+        "Registra un operador y usa el access_token de POST /auth/login en **Authorize**. "
+        "GET /auth/me y las operaciones del taller requieren Bearer. DELETE requiere administrador. "
+        "Para recorrer el taller, crea un cliente, usa su id como cliente_id del vehículo, "
+        "su id como vehiculo_id de la orden y el id de la orden como orden_trabajo_id "
+        "de la reparación. Los listados permiten recuperar esos identificadores. "
+        "Para renovar o cerrar la sesión, envía el refresh_token en el cuerpo JSON."
+    ),
 )
 
 
@@ -99,8 +107,10 @@ for router in (
         router,
         dependencies=[Depends(autorizar_negocio)],
         responses={
-            401: {"model": ErrorResponse},
-            403: {"model": ErrorResponse},
+            401: {
+                "model": ErrorResponse,
+                "description": "Bearer ausente, vencido o revocado.",
+            },
         },
     )
 
