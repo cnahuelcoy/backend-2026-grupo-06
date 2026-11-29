@@ -27,3 +27,34 @@ pod. Puedes volver al SHA anterior desde Kubero si necesitas revertir.
 Para la clase, usar esa referencia en Kubero, configurar PostgreSQL y los
 secretos del backend, aplicar "alembic upgrade head" y comprobar el puerto
 interno 8000, HTTPS y el acceso con y sin token.
+
+
+## Release gate for password recovery (0004)
+
+Before merging the recovery PR, coordinate with the database owner. Record the
+current app image SHA and take a restorable PostgreSQL backup. Pin the running
+workload to that SHA and disable automatic restarts/image updates, including
+the repository variable `KUBERO_AUTODEPLOY`, until migration verification is
+complete. Keep the previous pods serving traffic.
+
+After CI publishes the approved commit image, run one short-lived migration
+job in the application namespace using that **exact SHA image**, the same
+database network access and the existing `DATABASE_URL` secret. Override the
+job command (working directory `/app`) with:
+
+```sh
+set -eu
+/app/.venv/bin/alembic current
+/app/.venv/bin/alembic upgrade 0004
+/app/.venv/bin/alembic current --check-heads
+/app/.venv/bin/alembic check
+```
+
+Verify the log reports revision 0004 and no pending schema differences.
+If the job fails, keep the current release serving and investigate with the
+database owner. Once it succeeds, configure the recovery signing key, SMTP
+settings and public HTTPS URL described in [autenticacion.md](autenticacion.md).
+Roll the app to the verified SHA, check readiness and exercise login and
+recovery with a team test account. Restore the usual deployment settings after
+verification. If the new app fails, restore the previous image and preserve the
+two nullable recovery columns. Coordinate any database rollback separately.
