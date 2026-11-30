@@ -97,3 +97,19 @@ El SHA "32f6ff618ad18864b4fee5d206853fb2d539d071" incluye "0004".
 La imagen del #48 exige exactamente "0003" y no debe usarse para revertir
 una base en "0004". Cambios de esquema requieren un respaldo restaurable
 y un procedimiento específico antes de bajar la revisión.
+
+### Persistencia y fallo controlado
+
+El 29/11 se reinició la API en Kubero. El pod cambió de
+"web-78f6b9fc6c-785nd" a "web-7b99bbc44c-rcvpd" y quedó listo.
+Se compararon los cuatro listados del taller antes y después mediante una
+huella SHA-256 calculada sobre JSON normalizado. Los datos fueron idénticos
+y el login posterior devolvió 200.
+
+En el PR #61 se introdujo temporalmente una aserción fallida en "5b6b16c".
+La ejecución de abajo falló exactamente en esa prueba y el job de publicación
+quedó omitido. La prueba temporal se retiró en el commit siguiente.
+https://github.com/cnahuelcoy/backend-2026-grupo-06/actions/runs/46327224812
+
+El PR #61 conserva ambas ejecuciones para demostrar fallo y corrección.
+La versión con el fallo permanece fuera de main.
