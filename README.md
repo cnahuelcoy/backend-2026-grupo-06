@@ -362,7 +362,8 @@ docker compose exec backend uv run --no-sync python scripts/seed_db.py --ampliad
 
 ## Pruebas automatizadas
 
-El proyecto cuenta con **103 pruebas automatizadas** utilizando `unittest`.
+El proyecto utiliza `unittest`. Los resultados por nivel y la cobertura del commit
+validado se publican en el resumen de GitHub Actions y su artefacto "coverage".
 
 Las pruebas comprueban las operaciones de los cuatro módulos, validaciones de datos, códigos de respuesta HTTP, filtros, ordenamiento, paginación, relaciones entre entidades y persistencia después de reiniciar la API.
 
@@ -525,3 +526,8 @@ Con el backend funcionando, se puede acceder a:
 **http://localhost:8000/docs**
 
 Desde esta interfaz se pueden consultar los modelos de entrada y salida, ejecutar endpoints y comprobar sus respuestas.
+
+## Defensa y evidencias
+
+El [recorrido de defensa](docs/defensa.md) reúne la demostración de 10 minutos,
+las evidencias y las comprobaciones para cerrar "v1.0".
