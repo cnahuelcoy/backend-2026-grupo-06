@@ -1,6 +1,7 @@
 # Seguimiento de la retroalimentación
 
-Revisión documental del 23 de noviembre de 2026 sobre `9f97c20`, rama `cnahuelcoy`.
+Revisión histórica del 23 de noviembre de 2026 sobre `9f97c20`.
+La actualización del 29/11 está al final de este documento.
 Las primeras correcciones se registraron en `381d053`.
 
 | ID | Observación | Cambio y evidencia | Estado |
@@ -34,3 +35,28 @@ Migración 0001, seeder repetible sin duplicados, Swagger y PATCH de órdenes
 respondieron correctamente. La conexión SQL externa mostró 2 filas por tabla;
 el PATCH persistió al reiniciar la API. El entorno temporal se eliminó al terminar.
 La configuración manual de la extensión de VS Code no se verificó en esa prueba.
+
+
+## Actualización del 29/11/2026
+
+| Observación | Evidencia actual | Estado |
+|---|---|---|
+| PostgreSQL, contenedor y conexión externa | "compose.yaml" y README. PostgreSQL 17, volumen y puerto local 15432. Adminer agregado y probado en #56. | Verificado en Docker local |
+| Ubicación de los datos | API de Kubero consultada por HTTPS; prueba local de Adminer y persistencia al recrear la API en #56. Los 25 registros son una carga opcional del #54. | Verificado |
+| String demasiado corto | La captura recibida señala descripciones de OpenAPI en Vehículos. #50 completó ejemplos y descripciones. No hay un campo o longitud adicional identificados en el material disponible. | Captura atendida; texto original ambiguo |
+| Separación de rutas y dependencias | "routers/dependencies.py", #48 y documentación de #52. | Integrado |
+| OpenAPI | #50 y recorrido manual en Kubero de cliente, vehículo, orden, PATCH y GET posterior con 200. | Verificado |
+
+La base preexistente de Kubero no tenía historial Alembic. Se respaldó,
+se restauró en PostgreSQL local y se comparó con una base migrada a "0003".
+Las restricciones equivalentes solo diferían en su representación SQL.
+Después se registró "0003" y se aplicó "0004". La consola confirmó "0004 (head)".
+El respaldo cifrado se conserva fuera del repositorio.
+
+La revisión actual de referencia es "dce9e4a" (#60). Las pruebas unitarias
+independientes dieron 7/7 y el CI está aprobado:
+https://github.com/cnahuelcoy/backend-2026-grupo-06/actions/runs/46325724129
+
+Antes del cierre, contrastar esta tabla con el informe completo de I y II.
+Las observaciones adicionales que no estén en el material recibido siguen
+pendientes de esa comprobación.

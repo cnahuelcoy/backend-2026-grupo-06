@@ -288,3 +288,17 @@ Compose independiente documentada arriba conserva su informe separado.
 El comando devuelve 1 si falla una prueba y 2 si la cobertura global queda
 por debajo del 85 %. En local, las pruebas que requieren servicios externos
 pueden aparecer como omitidas. CI configura PostgreSQL, Docker y Mailpit.
+
+## Pruebas unitarias de seguridad
+
+Comando independiente, ejecutado el 29/11/2026 sobre "dce9e4a":
+
+```powershell
+uv run --no-sync python -B -W error::ResourceWarning -m unittest tests.test_autenticacion.TestSeguridadAuth -v
+```
+
+Resultado: 7 pruebas aprobadas, 0 fallos, 0 errores y 0 omisiones.
+Cubren Argon2id, access válido, firma/algoritmo/propósito/expiración inválidos,
+claims incompletos, configuración JWT, registro de operador y credenciales
+de cuenta inexistente. El repositorio se sustituye con un Mock y los casos
+de expiración construyen claims vencidos, sin esperar al reloj.
