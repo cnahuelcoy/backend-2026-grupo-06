@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
 import os
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from proyectobackend.database.init_db import init_db
@@ -201,3 +203,10 @@ for router in (
 @app.get("/")
 def root():
     return {"mensaje": "API Taller Mecánico funcionando"}
+
+
+app.mount(
+    "/panel",
+    StaticFiles(directory=Path(__file__).parent / "static", html=True),
+    name="panel",
+)

@@ -1,5 +1,13 @@
 # Proyecto Backend - Taller Mecánico
 
+## Panel web
+
+Interfaz para computador en **http://localhost:8000/panel/**, servida por la API.
+Requiere iniciar sesión como operador o administrador. El operador consulta,
+crea y edita; el administrador también elimina clientes, vehículos y reparaciones.
+Sobre una base ya preparada, reconstruir con `docker compose up -d --build backend`.
+Instrucciones en [frontend/README.md](frontend/README.md).
+
 Proyecto orientado al desarrollo de una API REST para apoyar la gestión de un taller mecánico.
 
 ## Problema a trabajar
