@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Taller · Gestión</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <section id="login-screen">
+      <div class="login-card">
+        <p class="eyebrow">TALLER · GESTIÓN MECÁNICA</p>
+        <h1>Iniciar sesión</h1>
+        <p>Ingresa con tu cuenta de operador o administrador.</p>
+        <form id="login-form">
+          <label
+            >Correo electrónico<input
+              name="email"
+              type="email"
+              autocomplete="username"
+              required
+              maxlength="255" /></label
+          ><label
+            >Contraseña<input
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              maxlength="128"
+          /></label>
+          <p id="login-error" role="alert"></p>
+          <button id="login-submit" class="primary">Ingresar al taller</button>
+        </form>
+        <small>El acceso y los permisos se validan con la API.</small>
+      </div>
+    </section>
+    <div id="workspace" hidden>
+      <aside>
+        <a class="brand" href="#ordenes"
+          >▧ <span>TALLER<small>GESTIÓN MECÁNICA</small></span></a
+        >
+        <p class="navlabel">ESPACIO DE TRABAJO</p>
+        <nav>
+          <button data-view="ordenes">▤ &nbsp; Órdenes de trabajo</button
+          ><button data-view="clientes">♙ &nbsp; Clientes</button
+          ><button data-view="vehiculos">▱ &nbsp; Vehículos</button
+          ><button data-view="reparaciones">⚒ &nbsp; Reparaciones</button>
+        </nav>
+        <div class="aside-bottom">
+          <span class="avatar">TM</span>
+          <div>Taller mecánico<small id="identity"></small></div>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <span>Administración del taller</span>
+          <div class="session-actions">
+            <span id="role" class="badge"></span
+            ><button id="reload" class="secondary">Actualizar</button
+            ><button id="logout" class="secondary">Cerrar sesión</button>
+          </div>
+        </header>
+        <div class="content">
+          <div class="intro">
+            <div>
+              <p class="eyebrow">TODO EN UN SOLO LUGAR</p>
+              <h1 id="title">Órdenes de trabajo</h1>
+              <p id="subtitle">
+                Organiza los trabajos y sigue el avance de tu taller.
+              </p>
+            </div>
+            <button id="create" class="primary">+ Nueva orden</button>
+          </div>
+          <div id="notice" role="status">Datos conectados a la API.</div>
+          <section class="stats" id="stats"></section>
+          <section class="panel">
+            <div class="toolbar">
+              <div>
+                <h2 id="list-title">Trabajos del taller</h2>
+                <span id="count"></span>
+              </div>
+              <div class="filters">
+                <input
+                  id="search"
+                  placeholder="Buscar…"
+                  aria-label="Buscar registros"
+                /><select id="filter" aria-label="Filtrar estado">
+                  <option value="">Todos los estados</option>
+                  <option value="pendiente">Pendiente</option>
+                  <option value="en_reparacion">En reparación</option>
+                  <option value="finalizada">Finalizada</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead id="thead"></thead>
+                <tbody id="tbody"></tbody>
+              </table>
+            </div>
+            <p id="empty" hidden>No se encontraron registros.</p>
+          </section>
+          <footer>Una vista clara para cada trabajo.</footer>
+        </div>
+      </main>
+    </div>
+    <dialog id="modal">
+      <form id="form">
+        <div class="dialog-head">
+          <h2 id="modal-title"></h2>
+          <button type="button" id="close" aria-label="Cerrar">✕</button>
+        </div>
+        <div id="fields"></div>
+        <p id="form-error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel" class="secondary">Cancelar</button
+          ><button class="primary" id="save">Guardar</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="app.js"></script>
+  </body>
+</html>
