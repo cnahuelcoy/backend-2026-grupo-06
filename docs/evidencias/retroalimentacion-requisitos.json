@@ -1,0 +1,217 @@
+{
+  "commit_codigo": "de0ce2f323c36e9217a92cc497c57bac904496fd",
+  "arbol_src": "c8ef56a03ef6afb7037cab5d5eed8ca445e196fb",
+  "arbol_tests": "e6efea775e9f17254b2c43e13eaeb1650ebdce4b",
+  "alcance": "Inventario estático, OpenAPI y DTO; la suite HTTP se informa por separado. Sin acceso a producción.",
+  "entidades": {
+    "Cliente": [
+      "id",
+      "nombre",
+      "apellido",
+      "telefono",
+      "email",
+      "direccion"
+    ],
+    "Vehiculo": [
+      "id",
+      "patente",
+      "marca",
+      "modelo",
+      "anio",
+      "kilometraje",
+      "cliente_id"
+    ],
+    "OrdenTrabajo": [
+      "vehiculo_id",
+      "fecha_ingreso",
+      "descripcion_problema",
+      "kilometraje_ingreso",
+      "estado",
+      "id"
+    ],
+    "Reparacion": [
+      "orden_trabajo_id",
+      "descripcion",
+      "tipo",
+      "costo",
+      "fecha",
+      "id"
+    ]
+  },
+  "relaciones_1_N": [
+    {
+      "tabla": "ordenes_trabajo",
+      "columna": "vehiculo_id",
+      "referencia": "vehiculos.id",
+      "unica": false
+    },
+    {
+      "tabla": "reparaciones",
+      "columna": "orden_trabajo_id",
+      "referencia": "ordenes_trabajo.id",
+      "unica": false
+    },
+    {
+      "tabla": "vehiculos",
+      "columna": "cliente_id",
+      "referencia": "clientes.id",
+      "unica": false
+    }
+  ],
+  "operaciones_negocio": [
+    {
+      "metodo": "POST",
+      "ruta": "/clientes",
+      "resumen": "Crear un cliente"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/clientes",
+      "resumen": "Listar clientes"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/clientes/{cliente_id}",
+      "resumen": "Obtener un cliente por ID"
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/clientes/{cliente_id}",
+      "resumen": "Actualizar parcialmente un cliente"
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/clientes/{cliente_id}",
+      "resumen": "Eliminar un cliente"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/vehiculos/",
+      "resumen": "Listar vehículos"
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/vehiculos/",
+      "resumen": "Crear un vehículo"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/vehiculos/{vehiculo_id}",
+      "resumen": "Obtener un vehículo por ID"
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/vehiculos/{vehiculo_id}",
+      "resumen": "Actualizar parcialmente un vehículo"
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/vehiculos/{vehiculo_id}",
+      "resumen": "Eliminar un vehículo"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/reparaciones/",
+      "resumen": "Listar reparaciones"
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/reparaciones/",
+      "resumen": "Crear reparación"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/reparaciones/{reparacion_id}",
+      "resumen": "Obtener reparación por ID"
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/reparaciones/{reparacion_id}",
+      "resumen": "Actualizar reparación"
+    },
+    {
+      "metodo": "DELETE",
+      "ruta": "/reparaciones/{reparacion_id}",
+      "resumen": "Eliminar reparación"
+    },
+    {
+      "metodo": "POST",
+      "ruta": "/ordenes-trabajo",
+      "resumen": "Crear una orden de trabajo"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/ordenes-trabajo",
+      "resumen": "Listar órdenes de trabajo"
+    },
+    {
+      "metodo": "GET",
+      "ruta": "/ordenes-trabajo/{orden_id}",
+      "resumen": "Obtener una orden de trabajo por ID"
+    },
+    {
+      "metodo": "PATCH",
+      "ruta": "/ordenes-trabajo/{orden_id}",
+      "resumen": "Actualizar parcialmente una orden de trabajo"
+    }
+  ],
+  "total_operaciones_negocio": 19,
+  "validaciones_rechazadas": [
+    {
+      "id": "V01",
+      "entrada_invalida": {
+        "nombre": "A"
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V02",
+      "entrada_invalida": {
+        "telefono": "123"
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V03",
+      "entrada_invalida": {
+        "email": "incorrecto"
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V04",
+      "entrada_invalida": {
+        "patente": "ABC"
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V05",
+      "entrada_invalida": {
+        "anio": 1885
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V06",
+      "entrada_invalida": {
+        "kilometraje": -1
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V07",
+      "entrada_invalida": {
+        "costo": -1
+      },
+      "rechazada": true
+    },
+    {
+      "id": "V08",
+      "entrada_invalida": {
+        "tipo": "inexistente"
+      },
+      "rechazada": true
+    }
+  ]
+}
