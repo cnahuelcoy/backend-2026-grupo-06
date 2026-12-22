@@ -1,0 +1,29 @@
+{
+  "commit_codigo": "de0ce2f323c36e9217a92cc497c57bac904496fd",
+  "comando": "uv run --no-sync python -B -W error::ResourceWarning -m unittest discover -s tests -t . -v",
+  "descubiertas": 124,
+  "aprobadas": 122,
+  "omitidas": 2,
+  "fallos": 0,
+  "errores": 0,
+  "segundos": 306.41,
+  "casos_omitidos": [
+    "test_primera_peticion_tras_dos_reinicios_postgresql (tests.test_reconexion_bd.TestReconexionBD.test_primera_peticion_tras_dos_reinicios_postgresql) ... skipped 'Definir TEST_RECONEXION_DOCKER=1 para reiniciar un PostgreSQL aislado'",
+    "test_cambio_unico_revoca_sesiones_y_exige_login (tests.test_recuperacion_correo.RecuperacionPorCorreo.test_cambio_unico_revoca_sesiones_y_exige_login) ... skipped 'Requiere Mailpit local'"
+  ],
+  "otras_comprobaciones": {
+    "uv sync --locked": "correcto",
+    "uv run --no-sync python scripts/verificar_retroalimentacion.py": "4 entidades; 3 relaciones 1:N; 19 operaciones; 8 DTO inválidos rechazados",
+    "uv run --no-sync ruff check src tests scripts migrations": "All checks passed!",
+    "uv run --no-sync ruff format --check src tests scripts migrations": "88 files already formatted",
+    "uv run --no-sync alembic heads": "0004 (head)",
+    "git diff --check": "sin errores"
+  },
+  "no_ejecutado": [
+    "Docker Compose local: docker no disponible en PATH",
+    "PostgreSQL local en contenedores",
+    "Mailpit local",
+    "Nuevas comprobaciones de producción Kubero"
+  ],
+  "alcance": "Las pruebas usan sus bases temporales. No se modificó producción. Las omisiones no son aprobaciones."
+}

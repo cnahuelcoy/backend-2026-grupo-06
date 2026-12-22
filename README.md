@@ -292,6 +292,12 @@ Una instalación nueva con el seeder devuelve 2 por tabla. La base del equipo
 puede tener más registros. Comprobar también "GET /clientes" en Swagger.
 Evidencias en [docs/retroalimentacion.md](docs/retroalimentacion.md).
 
+La matriz de I y II enlaza observaciones, cambios, commits, pruebas y pendientes.
+Para reproducir el inventario de entidades, relaciones, operaciones y validaciones,
+ejecuta `uv run --no-sync python scripts/verificar_retroalimentacion.py`.
+Los resultados versionados están en `docs/evidencias/`; la suite HTTP y sus
+omisiones se documentan por separado en la matriz.
+
 ### Detener el proyecto
 
 ```powershell
